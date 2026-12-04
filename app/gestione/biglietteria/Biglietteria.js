@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabaseBrowser } from '@/lib/supabase/browser';
@@ -298,24 +298,36 @@ function righeDaTabella(righe, opz = {}) {
 
 // posti di un singolo allievo/a: vuoto = quelli dell'evento; un numero = solo per lui/lei (query 191)
 function PostiAllievo({ a, base, usati, onFatto }) {
-  const [v, setV] = useState(a.posti == null ? '' : String(a.posti));
+  // freccia ▼/▲: cambia di 1 e si salva da sola (mezzo secondo dopo l'ultimo tocco). Uguale all'evento = torna «normale».
+  const [n, setN] = useState(a.posti ?? base);
   const [stato, setStato] = useState('');
-  async function salva() {
-    const t = v.trim();
-    const n = t === '' ? null : Math.max(0, Math.min(99, parseInt(t, 10) || 0));
-    if (n === (a.posti ?? null)) return;
-    setStato('…');
-    const { error } = await supabaseBrowser().from('biglietteria_allievi').update({ posti: n }).eq('id', a.id);
+  const timer = useRef(null);
+  const salvato = useRef(a.posti ?? null);
+  async function salva(valore) {
+    const daSalvare = valore === base ? null : valore;
+    if (daSalvare === salvato.current) { setStato(''); return; }
+    setStato('salvo…');
+    const { error } = await supabaseBrowser().from('biglietteria_allievi').update({ posti: daSalvare }).eq('id', a.id);
     if (error) { setStato(/posti/.test(error.message) ? 'manca la query 191' : 'non salvato'); return; }
-    setStato('✓'); setV(n == null ? '' : String(n)); onFatto();
+    salvato.current = daSalvare;
+    setStato('salvato ✓'); onFatto();
   }
-  const diverso = a.posti != null && a.posti !== base;
+  function cambia(d) {
+    const nuovo = Math.max(0, Math.min(99, n + d));
+    if (nuovo === n) return;
+    setN(nuovo); setStato('…');
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => salva(nuovo), 500);
+  }
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const diverso = n !== base;
   return (
     <span className={`bt-posti-allievo${diverso ? ' diverso' : ''}`}>
       <span className="piccolo muto">{usati ? `${usati} usati · ` : ''}posti</span>
-      <input inputMode="numeric" value={v} placeholder={String(base)} onChange={(e) => setV(e.target.value.replace(/\D/g, ''))}
-             onBlur={salva} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-             aria-label={`Posti per ${a.nome} ${a.cognome} (vuoto = ${base} come l'evento)`} title={`Vuoto = ${base}, come l'evento`} />
+      <button type="button" className="bt-freccia" onClick={() => cambia(-1)} disabled={n <= 0} aria-label={`Un posto in meno per ${a.nome} ${a.cognome}`}>▼</button>
+      <strong className="bt-posti-n" aria-live="polite">{n}</strong>
+      <button type="button" className="bt-freccia" onClick={() => cambia(1)} disabled={n >= 99} aria-label={`Un posto in più per ${a.nome} ${a.cognome}`}>▲</button>
+      {diverso && <button type="button" className="link-btn piccolo" onClick={() => { setN(base); clearTimeout(timer.current); salva(base); }} title={`Torna a ${base}, come l'evento`}>↺ {base}</button>}
       {stato && <span className="piccolo">{stato}</span>}
     </span>
   );
