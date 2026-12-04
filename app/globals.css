@@ -5569,3 +5569,10 @@ body:has(.sportello) .bottone-rapide { display: none; }
 .bt-email-elenco li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem .8rem; border-top: 1px solid rgba(0,0,0,.08); padding-top: .3rem; }
 .bt-svuota { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; margin-top: 1.4rem; padding-top: .8rem; border-top: 1px dashed var(--bordo, #ddd); }
 .bt-email-ferme .rosso { color: var(--rosso-scuro); }
+
+/* 237 — aggiungi allievo a mano, cancella prenotati sopra la barra in basso */
+.bt-piu { margin: .2rem 0 .6rem; }
+.bt-nuovo-allievo { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .5rem .8rem; align-items: end;
+  border: 1px dashed var(--bordo, #ddd); border-radius: 10px; padding: .7rem; margin: .3rem 0 .8rem; }
+.bt-nuovo-allievo .azioni { grid-column: 1 / -1; align-items: center; }
+.bt-svuota { margin-bottom: 5.5rem; }

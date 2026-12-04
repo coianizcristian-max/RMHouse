@@ -296,6 +296,45 @@ function righeDaTabella(righe, opz = {}) {
   };
 }
 
+// «+ Aggiungi allievo» dentro un evento: una persona nuova a mano, senza ricaricare il file
+function NuovoAllievo({ s, gruppi, onFatto }) {
+  const [aperto, setAperto] = useState(false);
+  const [v, setV] = useState({ nome: '', cognome: '', gruppo: '', nascita: '' });
+  const [esito, setEsito] = useState('');
+  const [invio, setInvio] = useState(false);
+  const set = (k) => (e) => setV((x) => ({ ...x, [k]: e.target.value }));
+  async function salva() {
+    const nome = v.nome.trim(), cognome = v.cognome.trim();
+    if (!nome || !cognome) { setEsito('Scrivi nome e cognome.'); return; }
+    setInvio(true); setEsito('');
+    const { error } = await supabaseBrowser().from('biglietteria_allievi').insert({
+      spettacolo_id: s.id, palestra_id: s.palestra_id, nome, cognome,
+      gruppo: v.gruppo.trim() || null, data_nascita: v.nascita || null,
+    });
+    setInvio(false);
+    if (error) { setEsito(`Non aggiunto: ${error.message}`); return; }
+    setEsito(`Aggiunto ✓ ${nome} ${cognome}`);
+    setV((x) => ({ nome: '', cognome: '', gruppo: x.gruppo, nascita: '' }));   // il gruppo resta: comodo per aggiungerne altri
+    onFatto();
+  }
+  if (!aperto) return <button type="button" className="btn btn-piccolo bt-piu" onClick={() => setAperto(true)}>+ Aggiungi allievo</button>;
+  return (
+    <div className="bt-nuovo-allievo">
+      <div className="campo"><label htmlFor={`na-n-${s.id}`}>Nome</label><input id={`na-n-${s.id}`} value={v.nome} onChange={set('nome')} autoFocus /></div>
+      <div className="campo"><label htmlFor={`na-c-${s.id}`}>Cognome</label><input id={`na-c-${s.id}`} value={v.cognome} onChange={set('cognome')} /></div>
+      <div className="campo"><label htmlFor={`na-g-${s.id}`}>Gruppo</label>
+        <input id={`na-g-${s.id}`} list={`na-gl-${s.id}`} value={v.gruppo} onChange={set('gruppo')} placeholder="scegli o scrivine uno nuovo" />
+        <datalist id={`na-gl-${s.id}`}>{gruppi.filter((g) => g !== 'Altri').map((g) => <option key={g} value={g} />)}</datalist></div>
+      <div className="campo"><label htmlFor={`na-d-${s.id}`}>Data di nascita (facoltativa)</label><input id={`na-d-${s.id}`} type="date" value={v.nascita} onChange={set('nascita')} /></div>
+      <div className="azioni">
+        <button type="button" className="btn btn-primario btn-piccolo" disabled={invio} onClick={salva}>{invio ? 'Un attimo…' : 'Aggiungi'}</button>
+        <button type="button" className="link-btn piccolo" onClick={() => { setAperto(false); setEsito(''); }}>chiudi</button>
+        {esito && <span className="piccolo" role="status">{esito}</span>}
+      </div>
+    </div>
+  );
+}
+
 function Allievi({ b, spettacoli, allievi, prenotati, onFatto }) {
   const [tabella, setTabella] = useState(null);        // righe lette dal file o incollate
   const [testo, setTesto] = useState('');
@@ -431,6 +470,7 @@ function Allievi({ b, spettacoli, allievi, prenotati, onFatto }) {
         return (
           <section key={s.id} className="pannello">
             <h3>{s.ordine} · {s.titolo} <span className="muto piccolo">· {di.length} allievi in {gruppi.length} gruppi · {s.posti_per_allievo} posti ciascuno</span></h3>
+            <NuovoAllievo s={s} gruppi={gruppi} onFatto={onFatto} />
             {di.length > 0 && (
               <details>
                 <summary>Elenco</summary>
@@ -1000,8 +1040,12 @@ function SvuotaPrenotazioni({ b, n, onFatto }) {
     setInvio(true); setEsito('');
     const { data, error } = await supabaseBrowser().rpc('biglietteria_svuota_prenotazioni', { p_biglietteria: b.id });
     setInvio(false);
-    if (error) { setEsito(/function|schema cache/i.test(error.message) ? 'Manca la query 186 su Supabase.' : `Non cancellato: ${error.message}`); return; }
-    setEsito(`Cancellate ${data.prenotazioni} prenotazioni, ${data.biglietti} biglietti, ${data.incassi} incassi.`);
+    if (error) {
+      const m = /function|schema cache/i.test(error.message) ? 'Manca la query 186 (e 189) su Supabase: lanciala e riprova.' : `Non cancellato: ${error.message}`;
+      setEsito(m); window.alert(m); return;
+    }
+    const m = `Cancellate ${data.prenotazioni} prenotazioni e ${data.biglietti} biglietti${data.incassi ? `, ${data.incassi} incassi` : ''}.${data.incassi_tenuti ? ` ${data.incassi_tenuti} incassi restano negli Incassi perché collegati a una ricevuta.` : ''}`;
+    setEsito(m); window.alert(m);
     onFatto();
   }
   return (
