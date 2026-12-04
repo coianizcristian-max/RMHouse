@@ -261,7 +261,7 @@ function SceltaEvento({ s, visibile, dati, onChange, onTogli, onModifica }) {
           )}
           {allievo && s.limite_allievo && allievo.rimasti < 1 && (
             <div className="bg-avviso-rosso" role="alert">Attenzione: tutti i posti disponibili per <strong>{allievo.nome}</strong> sono già stati usati
-              ({allievo.gia_prenotati} su {s.posti_per_allievo}).{s.liberi_dal ? ` Dal ${dataBreve(s.liberi_dal)} potrai prenotare altri posti, se in sala ne restano.` : ''}</div>
+              ({allievo.gia_prenotati} su {allievo.posti_allievo ?? s.posti_per_allievo}).{s.liberi_dal ? ` Dal ${dataBreve(s.liberi_dal)} potrai prenotare altri posti, se in sala ne restano.` : ''}</div>
           )}
           {allievo && s.limite_allievo && allievo.rimasti > 0 && allievo.gia_prenotati > 0 && (
             <p className="bg-avviso-info">Per {allievo.nome} sono già prenotati {allievo.gia_prenotati} {allievo.gia_prenotati === 1 ? 'posto' : 'posti'}: ne {allievo.rimasti === 1 ? 'resta 1' : `restano ${allievo.rimasti}`}.

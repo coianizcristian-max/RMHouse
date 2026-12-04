@@ -5576,3 +5576,9 @@ body:has(.sportello) .bottone-rapide { display: none; }
   border: 1px dashed var(--bordo, #ddd); border-radius: 10px; padding: .7rem; margin: .3rem 0 .8rem; }
 .bt-nuovo-allievo .azioni { grid-column: 1 / -1; align-items: center; }
 .bt-svuota { margin-bottom: 5.5rem; }
+
+/* 239 — posti per singolo allievo */
+.bt-posti-allievo { display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; }
+.bt-posti-allievo input { width: 3.2rem; padding: .2rem .35rem; text-align: center; }
+.bt-posti-allievo.diverso input { border-color: #e8a33d; background: #fff6e5; font-weight: 700; }
+.bt-svuota-conferma { display: grid; gap: .4rem; border: 2px solid var(--rosso); background: var(--rosso-tenue); border-radius: 10px; padding: .7rem; width: 100%; max-width: 30rem; }

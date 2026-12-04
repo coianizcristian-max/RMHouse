@@ -11,7 +11,7 @@ begin
   if v_pal is null then raise exception 'biglietteria_non_trovata'; end if;
   if not is_gestione(v_pal) then raise exception 'non_autorizzato'; end if;
   create temp table if not exists _svuota (id uuid, pagamento_id uuid) on commit drop;
-  delete from _svuota;
+  delete from _svuota where true;
   insert into _svuota
     select p.id, p.pagamento_id from biglietteria_prenotazioni p
       join biglietteria_spettacoli s on s.id = p.spettacolo_id

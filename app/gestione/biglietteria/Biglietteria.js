@@ -296,10 +296,35 @@ function righeDaTabella(righe, opz = {}) {
   };
 }
 
+// posti di un singolo allievo/a: vuoto = quelli dell'evento; un numero = solo per lui/lei (query 191)
+function PostiAllievo({ a, base, usati, onFatto }) {
+  const [v, setV] = useState(a.posti == null ? '' : String(a.posti));
+  const [stato, setStato] = useState('');
+  async function salva() {
+    const t = v.trim();
+    const n = t === '' ? null : Math.max(0, Math.min(99, parseInt(t, 10) || 0));
+    if (n === (a.posti ?? null)) return;
+    setStato('…');
+    const { error } = await supabaseBrowser().from('biglietteria_allievi').update({ posti: n }).eq('id', a.id);
+    if (error) { setStato(/posti/.test(error.message) ? 'manca la query 191' : 'non salvato'); return; }
+    setStato('✓'); setV(n == null ? '' : String(n)); onFatto();
+  }
+  const diverso = a.posti != null && a.posti !== base;
+  return (
+    <span className={`bt-posti-allievo${diverso ? ' diverso' : ''}`}>
+      <span className="piccolo muto">{usati ? `${usati} usati · ` : ''}posti</span>
+      <input inputMode="numeric" value={v} placeholder={String(base)} onChange={(e) => setV(e.target.value.replace(/\D/g, ''))}
+             onBlur={salva} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+             aria-label={`Posti per ${a.nome} ${a.cognome} (vuoto = ${base} come l'evento)`} title={`Vuoto = ${base}, come l'evento`} />
+      {stato && <span className="piccolo">{stato}</span>}
+    </span>
+  );
+}
+
 // «+ Aggiungi allievo» dentro un evento: una persona nuova a mano, senza ricaricare il file
 function NuovoAllievo({ s, gruppi, onFatto }) {
   const [aperto, setAperto] = useState(false);
-  const [v, setV] = useState({ nome: '', cognome: '', gruppo: '', nascita: '' });
+  const [v, setV] = useState({ nome: '', cognome: '', gruppo: '', nascita: '', posti: '' });
   const [esito, setEsito] = useState('');
   const [invio, setInvio] = useState(false);
   const set = (k) => (e) => setV((x) => ({ ...x, [k]: e.target.value }));
@@ -310,11 +335,12 @@ function NuovoAllievo({ s, gruppi, onFatto }) {
     const { error } = await supabaseBrowser().from('biglietteria_allievi').insert({
       spettacolo_id: s.id, palestra_id: s.palestra_id, nome, cognome,
       gruppo: v.gruppo.trim() || null, data_nascita: v.nascita || null,
+      ...(v.posti.trim() !== '' ? { posti: Math.min(99, parseInt(v.posti, 10) || 0) } : {}),
     });
     setInvio(false);
     if (error) { setEsito(`Non aggiunto: ${error.message}`); return; }
     setEsito(`Aggiunto ✓ ${nome} ${cognome}`);
-    setV((x) => ({ nome: '', cognome: '', gruppo: x.gruppo, nascita: '' }));   // il gruppo resta: comodo per aggiungerne altri
+    setV((x) => ({ nome: '', cognome: '', gruppo: x.gruppo, nascita: '', posti: '' }));   // il gruppo resta: comodo per aggiungerne altri
     onFatto();
   }
   if (!aperto) return <button type="button" className="btn btn-piccolo bt-piu" onClick={() => setAperto(true)}>+ Aggiungi allievo</button>;
@@ -325,6 +351,8 @@ function NuovoAllievo({ s, gruppi, onFatto }) {
       <div className="campo"><label htmlFor={`na-g-${s.id}`}>Gruppo</label>
         <input id={`na-g-${s.id}`} list={`na-gl-${s.id}`} value={v.gruppo} onChange={set('gruppo')} placeholder="scegli o scrivine uno nuovo" />
         <datalist id={`na-gl-${s.id}`}>{gruppi.filter((g) => g !== 'Altri').map((g) => <option key={g} value={g} />)}</datalist></div>
+      <div className="campo"><label htmlFor={`na-p-${s.id}`}>Posti (vuoto = {s.posti_per_allievo}, come l&apos;evento)</label>
+        <input id={`na-p-${s.id}`} inputMode="numeric" value={v.posti} placeholder={String(s.posti_per_allievo)} onChange={(e) => setV((x) => ({ ...x, posti: e.target.value.replace(/\D/g, '') }))} /></div>
       <div className="campo"><label htmlFor={`na-d-${s.id}`}>Data di nascita (facoltativa)</label><input id={`na-d-${s.id}`} type="date" value={v.nascita} onChange={set('nascita')} /></div>
       <div className="azioni">
         <button type="button" className="btn btn-primario btn-piccolo" disabled={invio} onClick={salva}>{invio ? 'Un attimo…' : 'Aggiungi'}</button>
@@ -471,6 +499,7 @@ function Allievi({ b, spettacoli, allievi, prenotati, onFatto }) {
           <section key={s.id} className="pannello">
             <h3>{s.ordine} · {s.titolo} <span className="muto piccolo">· {di.length} allievi in {gruppi.length} gruppi · {s.posti_per_allievo} posti ciascuno</span></h3>
             <NuovoAllievo s={s} gruppi={gruppi} onFatto={onFatto} />
+            {di.some((a) => a.posti != null) && <p className="piccolo muto">Con posti diversi: {di.filter((a) => a.posti != null).map((a) => `${a.nome} ${a.cognome} (${a.posti})`).join(', ')}</p>}
             {di.length > 0 && (
               <details>
                 <summary>Elenco</summary>
@@ -478,7 +507,7 @@ function Allievi({ b, spettacoli, allievi, prenotati, onFatto }) {
                 <ul className="bt-allievi">
                   {visti.map((a) => (
                     <li key={a.id}><span>{a.cognome} {a.nome}<span className="muto"> · {(a.gruppo || 'Altri').replaceAll(' | ', ' · ')}{a.data_nascita ? ` · ${dataBreve(a.data_nascita)}` : ' · senza data'}</span></span>
-                      <span className="piccolo">{prenotati[a.id] ? `${prenotati[a.id]} posti` : ''}</span>
+                      <PostiAllievo a={a} base={s.posti_per_allievo} usati={prenotati[a.id] || 0} onFatto={onFatto} />
                       <button type="button" className="link-btn piccolo pericolo" onClick={() => togli(a)} aria-label={`Togli ${a.nome}`}>togli</button></li>
                   ))}
                 </ul>
@@ -1033,26 +1062,48 @@ function EmailFerme({ b, giro }) {
 function SvuotaPrenotazioni({ b, n, onFatto }) {
   const [esito, setEsito] = useState('');
   const [invio, setInvio] = useState(false);
-  async function svuota() {
+  const [chiedi, setChiedi] = useState(false);     // riquadro «scrivi CANCELLA» (niente window.prompt: sul telefono a volte non compare)
+  const [parola, setParola] = useState('');
+  const avvisa = (m) => { setEsito(m); try { window.alert(m); } catch { /* niente */ } };
+  function inizia() {
+    setEsito('');
     if (!window.confirm(`ATTENZIONE: sei sicuro di cancellare TUTTI gli iscritti di «${b.titolo}» (${n} prenotazioni)?\n\nPerderai tutti i dati se procedi: prenotazioni, persone iscritte, biglietti con QR, ingressi registrati e incassi delle prenotazioni.\nEventi, impostazioni, email/biglietto ed elenco allievi restano.\n\nNon si può annullare.`)) return;
-    const scritto = window.prompt('Per confermare scrivi CANCELLA');
-    if ((scritto || '').trim().toUpperCase() !== 'CANCELLA') { setEsito('Non cancellato: parola di conferma non scritta.'); return; }
+    setParola(''); setChiedi(true);
+  }
+  async function svuota() {
+    if (parola.trim().toUpperCase() !== 'CANCELLA') { setEsito('Scrivi «cancella» nel riquadro per confermare.'); return; }
     setInvio(true); setEsito('');
     const { data, error } = await supabaseBrowser().rpc('biglietteria_svuota_prenotazioni', { p_biglietteria: b.id });
-    setInvio(false);
+    setInvio(false); setChiedi(false);
     if (error) {
-      const m = /function|schema cache/i.test(error.message) ? 'Manca la query 186 (e 189) su Supabase: lanciala e riprova.' : `Non cancellato: ${error.message}`;
-      setEsito(m); window.alert(m); return;
+      avvisa(/function|schema cache/i.test(error.message) ? 'Manca la query 190 su Supabase: lanciala e riprova.' : `Non cancellato: ${error.message}`);
+      return;
     }
-    const m = `Cancellate ${data.prenotazioni} prenotazioni e ${data.biglietti} biglietti${data.incassi ? `, ${data.incassi} incassi` : ''}.${data.incassi_tenuti ? ` ${data.incassi_tenuti} incassi restano negli Incassi perché collegati a una ricevuta.` : ''}`;
-    setEsito(m); window.alert(m);
+    if (!data || !data.prenotazioni) {
+      avvisa(`Non è stato cancellato niente (risposta: ${JSON.stringify(data)}). Mandami questo messaggio.`);
+      onFatto(); return;
+    }
+    avvisa(`Cancellate ${data.prenotazioni} prenotazioni e ${data.biglietti} biglietti${data.incassi ? `, ${data.incassi} incassi` : ''}.${data.incassi_tenuti ? ` ${data.incassi_tenuti} incassi restano negli Incassi perché collegati a una ricevuta.` : ''}`);
     onFatto();
   }
   return (
     <div className="bt-svuota">
-      <button type="button" className="btn btn-pericolo btn-piccolo" disabled={invio || !n} onClick={svuota}>{invio ? 'Cancello…' : 'Cancella tutti i prenotati'}</button>
-      <span className="piccolo muto">Da usare dopo le prove, prima di aprire le prenotazioni vere.</span>
-      {esito && <span className="piccolo">{esito}</span>}
+      {!chiedi ? (
+        <>
+          <button type="button" className="btn btn-pericolo btn-piccolo" disabled={invio || !n} onClick={inizia}>{invio ? 'Cancello…' : 'Cancella tutti i prenotati'}</button>
+          <span className="piccolo muto">Da usare dopo le prove, prima di aprire le prenotazioni vere.</span>
+        </>
+      ) : (
+        <div className="bt-svuota-conferma">
+          <label htmlFor="sv-parola"><strong>Per confermare scrivi «cancella»</strong> (maiuscole o minuscole, va bene uguale) ({n} prenotazioni di «{b.titolo}»)</label>
+          <input id="sv-parola" value={parola} onChange={(e) => setParola(e.target.value)} autoFocus autoComplete="off" />
+          <div className="azioni">
+            <button type="button" className="btn btn-pericolo btn-piccolo" disabled={invio || parola.trim().toUpperCase() !== 'CANCELLA'} onClick={svuota}>{invio ? 'Cancello…' : 'Cancella definitivamente'}</button>
+            <button type="button" className="link-btn piccolo" onClick={() => setChiedi(false)}>annulla</button>
+          </div>
+        </div>
+      )}
+      {esito && <span className="piccolo" role="status">{esito}</span>}
     </div>
   );
 }
