@@ -60,13 +60,25 @@ async function inviaEmail(db) {
 
   const { data: coda, error } = await db
     .from('messaggi_coda')
-    .select('id, destinatario, oggetto, corpo, html, tentativi, canale, palestre ( nome, email, email_mittente )')
+    .select('id, chiave, destinatario, oggetto, corpo, html, tentativi, canale, palestre ( nome, email, email_mittente )')
     .eq('stato', 'in_coda')
     .eq('canale', 'email')
     .lte('programmato_per', new Date().toISOString())
     .order('programmato_per')
     .limit(quante);
   if (error) return { errore: error.message };
+
+  // email della biglietteria: si usa il suo mittente, se impostato (Biglietteria → Email e biglietto)
+  const mittenteBiglietteria = {};
+  const idPren = [...new Set(coda.filter((m) => /^(biglietti|promemoria|gratis):/.test(m.chiave || '')).map((m) => m.chiave.split(':')[1]))];
+  if (idPren.length) {
+    const { data: pren } = await db.from('biglietteria_prenotazioni')
+      .select('id, biglietteria_spettacoli ( biglietterie ( email_mittente ) )').in('id', idPren);
+    for (const r of pren || []) {
+      const mit = r.biglietteria_spettacoli?.biglietterie?.email_mittente;
+      if (mit) mittenteBiglietteria[r.id] = mit;
+    }
+  }
 
   let inviati = 0, falliti = 0;
   for (const m of coda) {
@@ -76,7 +88,7 @@ async function inviaEmail(db) {
       method: 'POST',
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        from: p.email_mittente || `${p.nome} <onboarding@resend.dev>`,
+        from: mittenteBiglietteria[(m.chiave || '').split(':')[1]] || p.email_mittente || `${p.nome} <onboarding@resend.dev>`,
         to: [m.destinatario],
         reply_to: p.email || undefined,
         subject: m.oggetto || p.nome,

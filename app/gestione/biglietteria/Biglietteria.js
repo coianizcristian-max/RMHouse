@@ -595,6 +595,7 @@ function EmailEBiglietto({ b, spettacoli, onFatto }) {
   const [notaRiep, setNotaRiep] = useState(b.testo_riepilogo || NOTA_RIEPILOGO);
   const [emLogo, setEmLogo] = useState(b.email_logo_url || null);
   const [emImg, setEmImg] = useState(b.email_immagine_url || null);
+  const [mittente, setMittente] = useState(b.email_mittente || '');
   const [g, setG] = useState({ ...BIGLIETTO_BASE, ...(b.biglietto || {}) });
   const [esito, setEsito] = useState('');
   const setC = (k) => (e) => setG((x) => ({ ...x, [k]: e.target.value }));
@@ -604,15 +605,19 @@ function EmailEBiglietto({ b, spettacoli, onFatto }) {
     .replaceAll('{link}', 'https://…/biglietti/…').replaceAll('{scuola}', 'Ritmo Metropolitano').replaceAll('{evento}', b.titolo);
   async function salva() {
     setEsito('');
+    const mit = mittente.trim();
+    if (mit && !/^[^<>@\s]+@[^<>@\s]+\.[a-z]{2,}$|^[^<>]*<[^<>@\s]+@[^<>@\s]+\.[a-z]{2,}>$/i.test(mit)) {
+      setEsito('Mittente non valido: scrivilo come «Ritmo Metropolitano <biglietteria@ritmometropolitano.com>» oppure solo l\'indirizzo.'); return;
+    }
     const base = testo.trim() === EMAIL_BASE.trim();
     const { error } = await supabaseBrowser().from('biglietterie').update({
       email_oggetto: oggetto.trim() && oggetto.trim() !== 'I tuoi biglietti · {evento}' ? oggetto.trim() : null,
       email_testo: base || !testo.trim() ? null : testo,
-      testo_conferma: conferma.trim() || null, testo_riepilogo: notaRiep.trim() && notaRiep.trim() !== NOTA_RIEPILOGO ? notaRiep.trim() : null, email_logo_url: emLogo || null, email_immagine_url: emImg || null,
+      testo_conferma: conferma.trim() || null, testo_riepilogo: notaRiep.trim() && notaRiep.trim() !== NOTA_RIEPILOGO ? notaRiep.trim() : null, email_logo_url: emLogo || null, email_immagine_url: emImg || null, email_mittente: mit || null,
       biglietto: { sfondo: g.sfondo, testo: g.testo, accento: g.accento, logo_url: g.logo_url || null, immagine_url: g.immagine_url || null,
         titolo: g.titolo.trim(), testo_sopra: g.testo_sopra.trim(), testo_sotto: g.testo_sotto.trim() },
     }).eq('id', b.id);
-    setEsito(error ? (error.message?.includes('email_testo') || error.message?.includes('biglietto') ? 'Manca la query 179 in Supabase.' : `Non salvato: ${error.message}`) : 'Salvato ✓');
+    setEsito(error ? (error.message?.includes('email_mittente') ? 'Manca la query 188 in Supabase.' : error.message?.includes('email_testo') || error.message?.includes('biglietto') ? 'Manca la query 179 in Supabase.' : `Non salvato: ${error.message}`) : 'Salvato ✓');
     if (!error) onFatto();
   }
   return (
@@ -630,6 +635,9 @@ function EmailEBiglietto({ b, spettacoli, onFatto }) {
           <p className="piccolo muto bt-largo">Segnaposti: <code>{'{nome}'}</code> <code>{'{codice}'}</code>. Sotto restano le informazioni di sempre (pagamento, promemoria, biglietti).</p>
 
           <h3 className="bt-largo">Email di conferma (con i biglietti)</h3>
+          <div className="campo bt-largo"><label htmlFor="em-m">Mittente delle email della biglietteria (biglietti, promemoria, conferme)</label>
+            <input id="em-m" value={mittente} onChange={(e) => setMittente(e.target.value)} placeholder="es. Ritmo Metropolitano Biglietteria <biglietteria@ritmometropolitano.com>" />
+            <span className="piccolo muto">Vuoto = lo stesso delle altre email (Gestione → Sede). L&apos;indirizzo deve essere del dominio verificato su Resend; le risposte arrivano all&apos;email della sede.</span></div>
           <div className="bt-largo"><Immagine url={emLogo} cartella="biglietteria" etichetta="Logo in cima all'email" onChange={setEmLogo} /></div>
           <div className="bt-largo"><Immagine url={emImg} cartella="biglietteria" etichetta="Immagine dell'evento, sotto il logo (es. la locandina)" onChange={setEmImg} /></div>
           <div className="campo bt-largo"><label htmlFor="em-o">Oggetto</label><input id="em-o" value={oggetto} onChange={(e) => setOggetto(e.target.value)} /></div>
@@ -935,6 +943,13 @@ function EmailFerme({ b, giro }) {
     setRighe(error ? null : data || []);
   }
   useEffect(() => { carica(); }, [b.id, giro]); // eslint-disable-line react-hooks/exhaustive-deps
+  // finché ci sono email ferme si ricontrolla da solo ogni 30 secondi (quando partono, il riquadro sparisce)
+  const ferme = righe ? righe.length : 0;
+  useEffect(() => {
+    if (!ferme) return undefined;
+    const t = setInterval(() => { if (document.visibilityState === 'visible') carica(); }, 30000);
+    return () => clearInterval(t);
+  }, [ferme, b.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!righe || !righe.length) return null;
   const errori = righe.filter((r) => r.stato === 'errore').length;
   const adesso = Date.now();
@@ -955,6 +970,7 @@ function EmailFerme({ b, giro }) {
       </p>
       {rimandate > 0 && !aperte && <p className="piccolo">Non si perdono: ripartono da sole appena il limite si libera (di solito domani mattina).</p>}
       {esito && <p className="piccolo">{esito}</p>}
+      <p className="piccolo muto">Si aggiorna da solo ogni 30 secondi.</p>
       {aperte && (
         <ul className="bt-email-elenco">
           {righe.map((r) => (
