@@ -911,6 +911,20 @@ function AggiungiIscritti({ spettacoli, allievi, onChiudi, onFatto }) {
 
 // Email della biglietteria non ancora partite (es. limite giornaliero di Resend finito): si vedono in evidenza
 const TIPI_EMAIL = { biglietti: 'biglietti', promemoria: 'promemoria di pagamento', gratis: 'conferma (gratis)' };
+// i messaggi di Resend tradotti in parole semplici
+const LIMITE_RE = /limite|quota|daily|month/i;
+function spiegaErrore(t) {
+  const e = String(t || '');
+  if (!e) return '';
+  if (/verify a domain|only send testing emails|domain is not verified|not verified/i.test(e))
+    return 'Resend non ha ancora il dominio verificato: per ora consegna solo all\'indirizzo del titolare dell\'account. Verifica il dominio su Resend e metti il mittente in Gestione → Sede.';
+  if (/invalid.*(to|email)|is not a valid|invalid_to/i.test(e)) return 'Indirizzo email del destinatario non valido: correggilo nella prenotazione.';
+  if (/api key|unauthori[sz]ed|invalid_api_key|missing_api_key/i.test(e)) return 'Chiave di Resend mancante o sbagliata su Vercel (RESEND_API_KEY).';
+  if (/from.*(invalid|domain)|invalid_from/i.test(e)) return 'Mittente non valido: controlla «Mittente delle email» in Gestione → Sede.';
+  if (/troppe richieste|rate/i.test(e)) return 'Troppe email insieme: riparte da sola tra pochi minuti.';
+  if (LIMITE_RE.test(e)) return e.replace(/\s*\(.*\)\s*$/, '');
+  return e.length > 160 ? `${e.slice(0, 160)}…` : e;
+}
 const quandoBreve = (d) => new Date(d).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' });
 function EmailFerme({ b, giro }) {
   const [righe, setRighe] = useState(null);
@@ -924,7 +938,9 @@ function EmailFerme({ b, giro }) {
   if (!righe || !righe.length) return null;
   const errori = righe.filter((r) => r.stato === 'errore').length;
   const adesso = Date.now();
-  const rimandate = righe.filter((r) => r.stato === 'in_coda' && new Date(r.programmato_per) > adesso + 60000).length;
+  const futura = (r) => r.stato === 'in_coda' && new Date(r.programmato_per) > adesso + 60000;
+  const rimandate = righe.filter((r) => futura(r) && LIMITE_RE.test(r.errore || '')).length;       // limite di Resend
+  const riprovano = righe.filter((r) => futura(r) && !LIMITE_RE.test(r.errore || '')).length;      // nuovo tentativo tra poco
   async function riprova(id) {
     const { data, error } = await supabaseBrowser().rpc('biglietteria_email_riprova', { p_biglietteria: b.id, p_id: id || null });
     setEsito(error ? `Non riuscito: ${error.message}` : `${data} email rimesse in coda: partono entro pochi minuti.`);
@@ -933,9 +949,9 @@ function EmailFerme({ b, giro }) {
   return (
     <div className={`bt-email-ferme${errori ? ' con-errori' : ''}`} role="status">
       <p><strong>⚠ {righe.length} email non ancora partite</strong>
-        {errori ? ` · ${errori} non riuscite` : ''}{rimandate ? ` · ${rimandate} rimandate (limite di invio raggiunto)` : ''}
+        {errori ? ` · ${errori} non riuscite` : ''}{rimandate ? ` · ${rimandate} rimandate (limite di invio raggiunto)` : ''}{riprovano ? ` · ${riprovano} in attesa di un nuovo tentativo` : ''}
         {' '}<button type="button" className="link-btn piccolo" onClick={() => setAperte((x) => !x)}>{aperte ? 'nascondi' : 'vedi quali'}</button>
-        {errori > 0 && <> <button type="button" className="btn btn-piccolo" onClick={() => riprova()}>Riprova le non riuscite</button></>}
+        {(errori > 0 || riprovano > 0) && <> <button type="button" className="btn btn-piccolo" onClick={() => riprova()}>Rispedisci adesso</button></>}
       </p>
       {rimandate > 0 && !aperte && <p className="piccolo">Non si perdono: ripartono da sole appena il limite si libera (di solito domani mattina).</p>}
       {esito && <p className="piccolo">{esito}</p>}
@@ -945,9 +961,9 @@ function EmailFerme({ b, giro }) {
             <li key={r.id}>
               <span><strong>{r.codice}</strong> · {TIPI_EMAIL[r.tipo] || r.tipo} · {r.destinatario}</span>
               <span className="piccolo">
-                {r.stato === 'errore' ? <b className="rosso">non riuscita</b> : new Date(r.programmato_per) > adesso + 60000 ? `parte ${quandoBreve(r.programmato_per)}` : 'in partenza'}
-                {r.errore ? ` · ${r.errore}` : ''}
-                {r.stato === 'errore' && <> <button type="button" className="link-btn piccolo" onClick={() => riprova(r.id)}>riprova</button></>}
+                {r.stato === 'errore' ? <b className="rosso">non riuscita</b> : futura(r) ? `${LIMITE_RE.test(r.errore || '') ? 'parte' : `tentativo ${r.tentativi + 1} di 3`} ${quandoBreve(r.programmato_per)}` : 'in partenza'}
+                {r.errore ? ` · ${spiegaErrore(r.errore)}` : ''}
+                {(r.stato === 'errore' || futura(r)) && <> <button type="button" className="link-btn piccolo" onClick={() => riprova(r.id)}>rispedisci</button></>}
               </span>
             </li>
           ))}

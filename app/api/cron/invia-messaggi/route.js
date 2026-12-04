@@ -104,7 +104,10 @@ async function inviaEmail(db) {
       const testo = (await res.text()).slice(0, 500);
       // errori del server di Resend (5xx): non è colpa dell'email, non si consuma il tentativo
       const temporaneo = res.status >= 500;
-      const tentativi = m.tentativi + (temporaneo ? 0 : 1);
+      // dominio non verificato su Resend / mittente non valido: riprovare non serve, si ferma subito
+      // (si rimette in coda dalla Biglietteria con «Riprova» dopo aver sistemato)
+      const definitivo = res.status === 403 && /verify a domain|testing emails|not verified|from/i.test(testo);
+      const tentativi = definitivo ? 3 : m.tentativi + (temporaneo ? 0 : 1);
       await db.from('messaggi_coda').update({
         tentativi,
         errore: testo,
