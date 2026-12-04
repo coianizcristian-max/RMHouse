@@ -5560,3 +5560,12 @@ body:has(.sportello) .bottone-rapide { display: none; }
 .sc-perevento td.ok { color: #1e8e3e; font-weight: 800; } .sc-perevento td.manca { color: #c62828; font-weight: 800; }
 .sc-perevento .sc-pallino { display: inline-block; vertical-align: 0; }
 .cl-voci-titolo { padding: 8px 16px 2px; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--rosso); }
+
+/* 234 — email ferme e cancella prenotati */
+.bt-email-ferme { color: var(--testo, #222); border: 2px solid #e8a33d; background: #fff6e5; border-radius: 10px; padding: .6rem .8rem; margin: .6rem 0; }
+.bt-email-ferme.con-errori { border-color: var(--rosso); background: var(--rosso-tenue); }
+.bt-email-ferme p { margin: .2rem 0; }
+.bt-email-elenco { list-style: none; padding: 0; margin: .4rem 0 0; display: grid; gap: .3rem; }
+.bt-email-elenco li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem .8rem; border-top: 1px solid rgba(0,0,0,.08); padding-top: .3rem; }
+.bt-svuota { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; margin-top: 1.4rem; padding-top: .8rem; border-top: 1px dashed var(--bordo, #ddd); }
+.bt-email-ferme .rosso { color: var(--rosso-scuro); }

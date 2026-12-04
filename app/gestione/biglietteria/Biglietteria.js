@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabaseBrowser } from '@/lib/supabase/browser';
@@ -909,6 +909,78 @@ function AggiungiIscritti({ spettacoli, allievi, onChiudi, onFatto }) {
   );
 }
 
+// Email della biglietteria non ancora partite (es. limite giornaliero di Resend finito): si vedono in evidenza
+const TIPI_EMAIL = { biglietti: 'biglietti', promemoria: 'promemoria di pagamento', gratis: 'conferma (gratis)' };
+const quandoBreve = (d) => new Date(d).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' });
+function EmailFerme({ b, giro }) {
+  const [righe, setRighe] = useState(null);
+  const [aperte, setAperte] = useState(false);
+  const [esito, setEsito] = useState('');
+  async function carica() {
+    const { data, error } = await supabaseBrowser().rpc('biglietteria_email_ferme', { p_biglietteria: b.id });
+    setRighe(error ? null : data || []);
+  }
+  useEffect(() => { carica(); }, [b.id, giro]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!righe || !righe.length) return null;
+  const errori = righe.filter((r) => r.stato === 'errore').length;
+  const adesso = Date.now();
+  const rimandate = righe.filter((r) => r.stato === 'in_coda' && new Date(r.programmato_per) > adesso + 60000).length;
+  async function riprova(id) {
+    const { data, error } = await supabaseBrowser().rpc('biglietteria_email_riprova', { p_biglietteria: b.id, p_id: id || null });
+    setEsito(error ? `Non riuscito: ${error.message}` : `${data} email rimesse in coda: partono entro pochi minuti.`);
+    carica();
+  }
+  return (
+    <div className={`bt-email-ferme${errori ? ' con-errori' : ''}`} role="status">
+      <p><strong>⚠ {righe.length} email non ancora partite</strong>
+        {errori ? ` · ${errori} non riuscite` : ''}{rimandate ? ` · ${rimandate} rimandate (limite di invio raggiunto)` : ''}
+        {' '}<button type="button" className="link-btn piccolo" onClick={() => setAperte((x) => !x)}>{aperte ? 'nascondi' : 'vedi quali'}</button>
+        {errori > 0 && <> <button type="button" className="btn btn-piccolo" onClick={() => riprova()}>Riprova le non riuscite</button></>}
+      </p>
+      {rimandate > 0 && !aperte && <p className="piccolo">Non si perdono: ripartono da sole appena il limite si libera (di solito domani mattina).</p>}
+      {esito && <p className="piccolo">{esito}</p>}
+      {aperte && (
+        <ul className="bt-email-elenco">
+          {righe.map((r) => (
+            <li key={r.id}>
+              <span><strong>{r.codice}</strong> · {TIPI_EMAIL[r.tipo] || r.tipo} · {r.destinatario}</span>
+              <span className="piccolo">
+                {r.stato === 'errore' ? <b className="rosso">non riuscita</b> : new Date(r.programmato_per) > adesso + 60000 ? `parte ${quandoBreve(r.programmato_per)}` : 'in partenza'}
+                {r.errore ? ` · ${r.errore}` : ''}
+                {r.stato === 'errore' && <> <button type="button" className="link-btn piccolo" onClick={() => riprova(r.id)}>riprova</button></>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// Dopo le prove di funzionamento: cancella TUTTE le prenotazioni della biglietteria (eventi e allievi restano)
+function SvuotaPrenotazioni({ b, n, onFatto }) {
+  const [esito, setEsito] = useState('');
+  const [invio, setInvio] = useState(false);
+  async function svuota() {
+    if (!window.confirm(`ATTENZIONE: sei sicuro di cancellare TUTTI gli iscritti di «${b.titolo}» (${n} prenotazioni)?\n\nPerderai tutti i dati se procedi: prenotazioni, persone iscritte, biglietti con QR, ingressi registrati e incassi delle prenotazioni.\nEventi, impostazioni, email/biglietto ed elenco allievi restano.\n\nNon si può annullare.`)) return;
+    const scritto = window.prompt('Per confermare scrivi CANCELLA');
+    if ((scritto || '').trim().toUpperCase() !== 'CANCELLA') { setEsito('Non cancellato: parola di conferma non scritta.'); return; }
+    setInvio(true); setEsito('');
+    const { data, error } = await supabaseBrowser().rpc('biglietteria_svuota_prenotazioni', { p_biglietteria: b.id });
+    setInvio(false);
+    if (error) { setEsito(/function|schema cache/i.test(error.message) ? 'Manca la query 186 su Supabase.' : `Non cancellato: ${error.message}`); return; }
+    setEsito(`Cancellate ${data.prenotazioni} prenotazioni, ${data.biglietti} biglietti, ${data.incassi} incassi.`);
+    onFatto();
+  }
+  return (
+    <div className="bt-svuota">
+      <button type="button" className="btn btn-pericolo btn-piccolo" disabled={invio || !n} onClick={svuota}>{invio ? 'Cancello…' : 'Cancella tutti i prenotati'}</button>
+      <span className="piccolo muto">Da usare dopo le prove, prima di aprire le prenotazioni vere.</span>
+      {esito && <span className="piccolo">{esito}</span>}
+    </div>
+  );
+}
+
 export default function Biglietteria({ palestraId, tutte, b, spettacoli, allievi, prenotazioni, riepilogo, biglietti = [], stripe }) {
   const router = useRouter();
   const [scheda, setScheda] = useState(spettacoli.length ? 'prenotazioni' : 'spettacoli');
@@ -1048,6 +1120,7 @@ export default function Biglietteria({ palestraId, tutte, b, spettacoli, allievi
             <button type="button" className="btn btn-piccolo" onClick={esporta} disabled={!visibili.length}>Esporta CSV</button>
             <button type="button" className="btn btn-primario btn-piccolo" onClick={() => setAggiungi((x) => !x)} disabled={!spettacoli.length}>Aggiungi iscritti a mano</button>
           </div>
+          <EmailFerme b={b} giro={prenotazioni.length + ':' + prenotazioni.filter((p) => p.stato === 'pagata').length} />
           {aggiungi && <AggiungiIscritti spettacoli={spettacoli} allievi={allievi} onChiudi={() => setAggiungi(false)} onFatto={aggiorna} />}
           {q && <p className="piccolo muto">Cercando si guarda in tutte le prenotazioni (pagate, da pagare, annullate). Con il codice dell&apos;email compare tutto l&apos;ordine: ogni evento con le sue persone, e «Modifica» per cambiarle.</p>}
           {filtro === 'da_pagare' && <p className="piccolo muto">Controlla Satispay (o il conto): nella causale c&apos;è il codice. Chi ha prenotato più eventi insieme paga una volta sola: confermandone uno si conferma tutto l&apos;ordine. Trovato il pagamento, premi «Pagamento arrivato»: partono i biglietti per email e l&apos;incasso va negli Incassi.</p>}
@@ -1055,6 +1128,7 @@ export default function Biglietteria({ palestraId, tutte, b, spettacoli, allievi
             <ul className="bt-prenotazioni">{visibili.map((p) => <Riga key={p.id} p={p} s={perId[p.spettacolo_id]} perId={perId}
                 ordine={p.gruppo_id ? prenotazioni.filter((x) => x.gruppo_id === p.gruppo_id) : []} onFatto={aggiorna} />)}</ul>
           )}
+          <SvuotaPrenotazioni b={b} n={prenotazioni.length} onFatto={aggiorna} />
         </section>
       )}
 
