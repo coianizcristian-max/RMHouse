@@ -386,12 +386,14 @@ function PostiAllievo({ a, base, usati, onFatto }) {
   const diverso = n !== base;
   return (
     <span className={`bt-posti-allievo${diverso ? ' diverso' : ''}`}>
-      <span className="piccolo muto">{usati ? `${usati} usati · ` : ''}posti</span>
+      <span className="piccolo muto bt-posti-etichetta">{usati ? `${usati} usati · ` : ''}posti</span>
       <button type="button" className="bt-freccia" onClick={() => cambia(-1)} disabled={n <= 0} aria-label={`Un posto in meno per ${a.nome} ${a.cognome}`}>▼</button>
       <strong className="bt-posti-n" aria-live="polite">{n}</strong>
       <button type="button" className="bt-freccia" onClick={() => cambia(1)} disabled={n >= 99} aria-label={`Un posto in più per ${a.nome} ${a.cognome}`}>▲</button>
-      {diverso && <button type="button" className="link-btn piccolo" onClick={() => { setN(base); clearTimeout(timer.current); salva(base); }} title={`Torna a ${base}, come l'evento`}>↺ {base}</button>}
-      {stato && <span className="piccolo">{stato}</span>}
+      {/* il ↺ c'è sempre (invisibile se non serve), così i numeri restano tutti in colonna */}
+      <button type="button" className="link-btn piccolo bt-posti-reset" style={diverso ? undefined : { visibility: 'hidden' }} tabIndex={diverso ? 0 : -1} aria-hidden={!diverso}
+              onClick={() => { setN(base); clearTimeout(timer.current); salva(base); }} title={`Torna a ${base}, come l'evento`}>↺ {base}</button>
+      <span className="piccolo bt-posti-stato">{stato === 'salvato ✓' ? '✓' : stato}</span>
     </span>
   );
 }

@@ -5634,3 +5634,10 @@ body:has(.sportello) .bottone-rapide { display: none; }
 .bt-chip.rosso { border-color: #f1a7ae; background: #fdecee; color: #a4161a; }
 .bt-chip.arancio { border-color: #e8a33d; background: #fff6e5; color: #8a5a00; }
 .bt-chip[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: 1px; }
+
+/* 249 — posti in colonna: stessa larghezza per tutte le righe */
+.bt-posti-allievo { display: grid; grid-template-columns: 6.5rem 2rem 2.2rem 2rem 3.4rem 1.6rem; align-items: center; gap: .3rem; justify-items: center; }
+.bt-posti-etichetta { justify-self: end; white-space: nowrap; }
+.bt-posti-reset { padding: .15rem .4rem; }
+.bt-posti-stato { justify-self: start; color: #1e7a3c; white-space: nowrap; overflow: visible; }
+@media (max-width: 640px) { .bt-posti-allievo { grid-template-columns: auto 2rem 2.2rem 2rem 3.4rem 1.6rem; justify-content: start; } .bt-posti-etichetta { justify-self: start; } }
