@@ -1,4 +1,5 @@
 'use client';
+import { euro } from '@/lib/formato';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/browser';
 import { oraSpettacolo, coloreEvento } from '@/lib/biglietteria';
@@ -210,6 +211,7 @@ export default function Ingresso({ codice, biglietteriaId, titolo, spettacoli })
           {esito.allievo && <span>per {esito.allievo}</span>}
           {esito.prenotato_da && <span className="sc-sottot">prenotato da {esito.prenotato_da}{esito.prenotata_il ? ` il ${giorno(esito.prenotata_il)}` : ''}</span>}
           {(esito.extra_testo) && <span className="sc-extra">{esito.extra_testo}</span>}
+          {esito.da_pagare_cent > 0 && <span className="sc-da-pagare">DA PAGARE {euro(esito.da_pagare_cent)}<small> · prenotazione {esito.codice_prenotazione}</small></span>}
           {esito.esito === 'gia_entrato' && esito.entrato_prima && <span className="sc-sottot">Entrato alle {ora(esito.entrato_prima)}</span>}
           {esito.esito === 'non_valido' && <span className="sc-sottot">{esito.stato === 'annullata' ? 'Prenotazione annullata' : 'Pagamento non ancora confermato'}</span>}
           {esito.attesi != null && <span className="sc-conta">Entrati {esito.entrati} su {esito.attesi}</span>}

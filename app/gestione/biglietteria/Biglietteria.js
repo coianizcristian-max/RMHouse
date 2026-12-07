@@ -141,7 +141,7 @@ function Spettacolo({ s, nPren, nAllievi = 0, aperto = false, altri = [], onSalv
     titolo: s.titolo, descrizione: s.descrizione || '', inizio: perInput(s.inizio), con_allievi: s.con_allievi, chiedi_nascita: s.chiedi_nascita !== false, scelta_allievo: s.scelta_allievo || 'gruppo', capienza_con_allievi: !!s.capienza_con_allievi, locandina_url: s.locandina_url || null, colore: s.colore || '', accetta_durante: s.accetta_durante || [], frase_offerta: s.frase_offerta || '', posti_per_allievo: String(s.posti_per_allievo),
     liberi_dal: s.liberi_dal || '', capienza: s.capienza == null ? '' : String(s.capienza), max_per_prenotazione: String(s.max_per_prenotazione),
     contributo: euroTesto(s.contributo_cent), contributo_per_posto: s.contributo_per_posto, offerta_libera: s.offerta_libera,
-    chiuso: s.chiuso,
+    pagamento: s.paga_evento ? 'evento' : s.paga_ingresso ? 'ingresso' : 'online', chiuso: s.chiuso,
   });
   const [extra, setExtra] = useState((s.extra || []).map((o) => ({ ...o, prezzo: euroTesto(o.prezzo_cent), entro: o.entro || '', descrizione: o.descrizione || '' })));
   const setOpz = (k, campo) => (e) => setExtra((v) => v.map((o, i) => (i === k ? { ...o, [campo]: e.target.value } : o)));
@@ -157,9 +157,9 @@ function Spettacolo({ s, nPren, nAllievi = 0, aperto = false, altri = [], onSalv
       contributo_cent: centDa(v.contributo) || 0, contributo_per_posto: v.contributo_per_posto, offerta_libera: v.offerta_libera,
       extra: extra.filter((o) => o.nome.trim()).map((o) => ({ id: o.id || idOpzione(o.nome), nome: o.nome.trim(), descrizione: o.descrizione.trim(),
         prezzo_cent: centDa(o.prezzo) || 0, entro: o.entro || null })),
-      chiuso: v.chiuso,
+      paga_ingresso: v.pagamento === 'ingresso', paga_evento: v.pagamento === 'evento', chiuso: v.chiuso,
     }).eq('id', s.id);
-    setEsito(error ? `Non salvato: ${error.message}` : 'Salvato ✓');
+    setEsito(error ? (/paga_evento/.test(error.message) ? 'Manca la query 193 su Supabase.' : /paga_ingresso/.test(error.message) ? 'Manca la query 192 su Supabase.' : `Non salvato: ${error.message}`) : 'Salvato ✓');
     if (!error) onSalvato();
   }
   async function elimina() {
@@ -172,7 +172,7 @@ function Spettacolo({ s, nPren, nAllievi = 0, aperto = false, altri = [], onSalv
     <details className="pannello bt-spettacolo" open={aperto}>
       <summary className="bt-sp-testa">
         <strong><span className="bt-sp-pallino" style={{ background: v.colore || coloreEvento(s.ordine) }} aria-hidden="true" />{s.ordine} · {v.titolo || 'Evento'}</strong>
-        <span className="piccolo muto">{v.inizio ? quandoSpettacolo(daInput(v.inizio)) : ''}{v.capienza ? ` · ${v.capienza} posti` : ''}{centDa(v.contributo) ? ` · ${v.contributo} €` : ' · gratis'}{v.con_allievi ? ' · con allievi' : ''}{v.chiuso ? ' · chiuso' : ''}</span>
+        <span className="piccolo muto">{v.inizio ? quandoSpettacolo(daInput(v.inizio)) : ''}{v.capienza ? ` · ${v.capienza} posti` : ''}{centDa(v.contributo) ? ` · ${v.contributo} €` : ' · gratis'}{v.pagamento === 'ingresso' ? ' · si paga all\'ingresso' : v.pagamento === 'evento' ? ' · si paga durante l\'evento' : ''}{v.con_allievi ? ' · con allievi' : ''}{v.chiuso ? ' · chiuso' : ''}</span>
         <span className="bt-sp-apri piccolo">modifica</span>
       </summary>
       <div className="bt-sp-griglia">
@@ -187,6 +187,14 @@ function Spettacolo({ s, nPren, nAllievi = 0, aperto = false, altri = [], onSalv
         <div className="campo c2"><label>Max per prenotazione</label><input inputMode="numeric" value={v.max_per_prenotazione} onChange={set('max_per_prenotazione')} /></div>
         <div className="campo c2"><label>Contributo €</label><input inputMode="decimal" value={v.contributo} onChange={set('contributo')} placeholder="0 = gratis" /></div>
         <label className="spunta c2 bt-sp-spunta"><input type="checkbox" checked={v.contributo_per_posto} onChange={set('contributo_per_posto')} /><span>a persona</span></label>
+        <div className="campo c12 bt-sp-ingresso"><label>Come si paga</label>
+          <select value={v.pagamento} onChange={set('pagamento')}>
+            <option value="online">Online, prima dell&apos;evento (promemoria, link di pagamento, biglietti dopo la conferma)</option>
+            <option value="ingresso">All&apos;ingresso, il giorno dell&apos;evento (lo incassa la scuola)</option>
+            <option value="evento">Durante l&apos;evento (es. il cibo, pagato direttamente a chi lo fornisce)</option>
+          </select>
+          {v.pagamento !== 'online' && <span className="piccolo">Niente pagamento online: chi prenota riceve subito i biglietti. Contributo, opzioni e offerta restano scritti
+            come «da pagare {v.pagamento === 'evento' ? 'durante l\'evento' : 'all\'ingresso'}»{v.pagamento === 'ingresso' ? ' e li incassi con «Pagato all\'ingresso» (vanno negli Incassi)' : ': la scuola non li incassa e non vanno negli Incassi'}.</span>}</div>
         <div className="campo c4"><label>Raccolta fondi</label>
           <select value={v.offerta_libera ? 'importi' : 'frase'} onChange={(e) => setV((x) => ({ ...x, offerta_libera: e.target.value === 'importi' }))}>
             <option value="importi">Importi (No, 5, 10, 20, altro)</option>
@@ -608,7 +616,7 @@ function Riga({ p, s, ordine = [], perId = {}, onFatto }) {
     <li className={`bt-pren ${st}`}>
       <div className="bt-pren-testa">
         <strong>{p.nome} {p.cognome}</strong>
-        <span className={`tag ${st === 'pagata' || st === 'gratis' ? 'tag-ok' : st === 'da_pagare' ? 'tag-attenzione' : 'tag-neutro'}`}>{STATI[st]}</span>
+        <span className={`tag ${st === 'pagata' || st === 'gratis' ? 'tag-ok' : st === 'da_pagare' ? 'tag-attenzione' : 'tag-neutro'}`}>{st === 'gratis' && ['ingresso', 'evento'].includes(p.metodo) && p.totale_cent > 0 ? 'Confermata' : STATI[st]}</span>
         <span className="bt-codice">{p.codice}</span>
       </div>
       <div className="piccolo">
@@ -633,6 +641,17 @@ function Riga({ p, s, ordine = [], perId = {}, onFatto }) {
             <button type="button" className="btn btn-primario btn-piccolo" disabled={invio}
                     onClick={() => chiama('biglietteria_conferma', { p_prenotazione: p.id, p_metodo: metodo }, ordine.length > 1 ? 'Confermato tutto l\'ordine: biglietti mandati per email ✓' : 'Confermata: biglietti mandati per email ✓')}>
               {ordine.length > 1 ? `Pagamento arrivato (${euro(ordine.reduce((n, x) => n + (x.stato !== 'annullata' ? x.totale_cent : 0), 0))}): manda tutti i biglietti` : 'Pagamento arrivato: manda i biglietti'}</button>
+          </>
+        )}
+        {st === 'gratis' && p.metodo === 'evento' && p.totale_cent > 0 && <span className="tag bt-tag-ingresso">da pagare durante l&apos;evento {euro(p.totale_cent)}</span>}
+        {st === 'gratis' && p.metodo === 'ingresso' && p.totale_cent > 0 && (
+          <>
+            <span className="tag bt-tag-ingresso">da pagare all&apos;ingresso {euro(p.totale_cent)}</span>
+            <select value={metodo} onChange={(e) => setMetodo(e.target.value)} aria-label="Come ha pagato">
+              {METODI.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+            </select>
+            <button type="button" className="btn btn-primario btn-piccolo" disabled={invio}
+                    onClick={() => chiama('biglietteria_incassa_ingresso', { p_prenotazione: p.id, p_metodo: metodo }, 'Incassato ✓ (negli Incassi)')}>Pagato all&apos;ingresso</button>
           </>
         )}
         {(st === 'pagata' || st === 'gratis') && (
@@ -1186,7 +1205,7 @@ export default function Biglietteria({ palestraId, tutte, b, spettacoli, allievi
   function esporta() {
     const righe = [['Codice', 'Stato', 'Spettacolo', 'Nome', 'Cognome', 'Email', 'Telefono', 'Allievo', 'Posti', 'Persone', 'Extra', 'Offerta €', 'Totale €', 'Metodo', 'Prenotata', 'Pagata']];
     for (const p of visibili) {
-      righe.push([p.codice, STATI[statoDi(p)], perId[p.spettacolo_id]?.titolo, p.nome, p.cognome, p.email, p.telefono, p.allievo_nome, p.posti,
+      righe.push([p.codice, statoDi(p) === 'gratis' && p.metodo === 'ingresso' && p.totale_cent > 0 ? 'Da pagare all\'ingresso' : statoDi(p) === 'gratis' && p.metodo === 'evento' && p.totale_cent > 0 ? 'Da pagare durante l\'evento' : STATI[statoDi(p)], perId[p.spettacolo_id]?.titolo, p.nome, p.cognome, p.email, p.telefono, p.allievo_nome, p.posti,
         (p.partecipanti || []).map((x) => `${x.nome} ${x.cognome}`).join(', '), testoExtra(p.extra, p.pizze),
         euroTesto(p.offerta_cent), euroTesto(p.totale_cent), p.metodo, dataBreve(p.created_at), p.pagata_at ? dataBreve(p.pagata_at) : '']);
     }
@@ -1233,7 +1252,7 @@ export default function Biglietteria({ palestraId, tutte, b, spettacoli, allievi
           <div key={r.spettacolo_id} className="bt-tessera">
             <strong>{r.titolo}</strong>
             <span>{r.posti_confermati}{r.capienza != null ? ` / ${r.capienza}` : ''} posti confermati{r.posti_in_attesa ? ` · ${r.posti_in_attesa} da pagare` : ''}</span>
-            <span className="piccolo">{r.allievi ? `${r.allievi} allievi in elenco · ` : ''}{r.pizze ? `${r.pizze} extra ordinati · ` : ''}incassato {euro(r.incassato_cent)}{r.da_incassare_cent ? ` · attesi ${euro(r.da_incassare_cent)}` : ''}</span>
+            <span className="piccolo">{r.allievi ? `${r.allievi} allievi in elenco · ` : ''}{r.pizze ? `${r.pizze} extra ordinati · ` : ''}incassato {euro(r.incassato_cent)}{r.da_incassare_cent ? ` · attesi ${euro(r.da_incassare_cent)}` : ''}{r.ingresso_cent ? ` · all'ingresso ${euro(r.ingresso_cent)}` : ''}{r.evento_cent ? ` · durante l'evento ${euro(r.evento_cent)} (non incassati dalla scuola)` : ''}</span>
             {r.entrati > 0 && <span className="piccolo">entrati {r.entrati}</span>}
           </div>
         ))}

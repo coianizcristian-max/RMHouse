@@ -164,7 +164,7 @@ function SceltaEvento({ s, visibile, dati, onChange, onTogli, onModifica }) {
         <div className="bg-evento-titolo"><strong><span className="bg-ok" aria-hidden="true">✓ </span>{s.titolo}</strong><span className="piccolo">{quandoSpettacolo(s.inizio)}</span></div>
         <p className="bg-evento-sintesi">
           {posti} {posti === 1 ? 'posto' : 'posti'}{allievo ? ` · per ${allievo.nome}` : ''}{pizze ? ` · ${testoExtra(scelteExtra)}` : ''}
-          {s.offerta_libera && offertaCent ? ` · offerta ${euro(offertaCent)}` : ''} · <strong>{totale ? euro(totale) : 'gratis'}</strong>
+          {s.offerta_libera && offertaCent ? ` · offerta ${euro(offertaCent)}` : ''} · <strong>{totale ? `${euro(totale)}${dovePaga(s) ? ` ${dovePaga(s)}` : ''}` : 'gratis'}</strong>
           <br /><span className="piccolo muto">{persone.map((x) => `${x.nome.trim()} ${x.cognome.trim()}`).join(', ')}</span>
         </p>
         <div className="azioni">
@@ -369,8 +369,22 @@ export default function Prenota({ b, carta }) {
   const disponibili = b.spettacoli.filter((x) => !elenco.includes(x.id) && !x.chiuso && x.posti_liberi !== 0);
   const tuttiFatti = scelti.length > 0 && scelti.every((x) => righe[x.id]?.fatto);
   const conclusi = scelti.filter((x) => righe[x.id]?.fatto);
-  const totale = conclusi.reduce((n, x) => n + (righe[x.id]?.totale || 0), 0);
-  const gratuiti = conclusi.filter((x) => !righe[x.id]?.totale);
+  // «si paga il giorno dell'evento» (query 192): quegli importi non si pagano online, si saldano all'ingresso
+  const somma_ = (f) => conclusi.filter(f).reduce((n, x) => n + (righe[x.id]?.totale || 0), 0);
+  const totale = somma_((x) => !dovePaga(x));
+  const totaleIngresso = somma_((x) => x.paga_ingresso && !x.paga_evento);
+  const totaleEvento = somma_((x) => x.paga_evento);
+  const sulPosto = totaleIngresso + totaleEvento;
+  const gratuiti = conclusi.filter((x) => !righe[x.id]?.totale || dovePaga(x));
+  const somma = (
+    <>
+      {(totale > 0 || !sulPosto) && <div className="somma"><strong>{sulPosto ? 'Da pagare ora' : 'Totale'}</strong><strong>{totale ? euro(totale) : 'gratis'}</strong></div>}
+      {totaleIngresso > 0 && <div className="somma bg-somma-ingresso"><strong>Da pagare all&apos;ingresso</strong><strong>{euro(totaleIngresso)}</strong></div>}
+      {totaleEvento > 0 && <div className="somma bg-somma-ingresso"><strong>Da pagare durante l&apos;evento</strong><strong>{euro(totaleEvento)}</strong></div>}
+    </>
+  );
+  const fraseSulPosto = (ing, ev) => <>{ing > 0 && <>Il giorno dell&apos;evento, all&apos;ingresso, salderai <strong>{euro(ing)}</strong>. </>}
+    {ev > 0 && <>Durante l&apos;evento pagherai <strong>{euro(ev)}</strong> (direttamente sul posto).</>}</>;
   const giu = (sel) => setTimeout(() => { try { document.querySelector(sel)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch { /* niente */ } }, 60);
 
   function aggiungi(id) {
@@ -405,7 +419,7 @@ export default function Prenota({ b, carta }) {
     if (d.url) { window.location.href = d.url; return; }
     setInvio(false);
     setFatto({ ...d, email: dati.email.trim(), eventi: scelti.map((x) => ({ spettacolo: x.titolo, inizio: x.inizio, posti: righe[x.id].posti,
-      pizze: righe[x.id].pizze, extra_testo: testoExtra(righe[x.id].extra), allievo: righe[x.id].allievo_nome, totale_cent: righe[x.id].totale })) });
+      pizze: righe[x.id].pizze, extra_testo: testoExtra(righe[x.id].extra), allievo: righe[x.id].allievo_nome, totale_cent: righe[x.id].totale, ingresso: dovePaga(x) })) });
     try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch { /* niente */ }
   }
 
@@ -418,6 +432,7 @@ export default function Prenota({ b, carta }) {
           <h2>Prenotato ✓</h2>
           {b.testo_conferma && <p className="bg-messaggio-conferma">{personale(b.testo_conferma)}</p>}
           <p>Ti abbiamo mandato i biglietti a <strong>{fatto.email}</strong>: uno per persona, con il codice QR da mostrare all&apos;ingresso.</p>
+          {(fatto.ingresso_cent > 0 || fatto.evento_cent > 0) && <p className="bg-da-saldare">{fraseSulPosto(fatto.ingresso_cent, fatto.evento_cent)}</p>}
           <Link href={`/biglietti/${fatto.token}`} className="btn btn-primario btn-pieno btn-grande">Apri i biglietti</Link>
           <p className="piccolo">{MODIFICHE_SEGRETERIA}</p>
         </section>
@@ -529,7 +544,7 @@ export default function Prenota({ b, carta }) {
               <h2 className="bg-passo">3 · Riepilogo</h2>
               <div className="isc-totale bg-totale">
                 {scelti.map((x) => <RigaRiepilogo key={x.id} s={x} r={righe[x.id]} />)}
-                <div className="somma"><strong>Totale</strong><strong>{totale ? euro(totale) : 'gratis'}</strong></div>
+                {somma}
               </div>
               <p className="piccolo">A nome di <strong>{dati.nome.trim()} {dati.cognome.trim()}</strong> · {dati.email.trim()}</p>
               {totale > 0 ? (
@@ -537,9 +552,9 @@ export default function Prenota({ b, carta }) {
                   {b.scadenza_attiva !== false ? <> Va pagata entro <strong>{scadenza ? quandoScade(scadenza) : `${b.giorni_per_pagare} giorni lavorativi`}</strong>{b.link_pagamento ? ' con il link che trovi nel passo successivo' : ''}:
                     dopo, la prenotazione scade e i posti tornano liberi.{b.paga_in_segreteria ? ' Puoi anche passare in segreteria a saldare entro la stessa data.' : ''}</>
                     : <> Va pagata{b.link_pagamento ? ' con il link che trovi nel passo successivo' : ''}{b.paga_in_segreteria ? ' oppure in segreteria' : ''}.</>}
-                  {gratuiti.length > 0 && <> {gratuiti.length === 1 ? `«${gratuiti[0].titolo}» è gratuito ed è confermato subito` : 'Gli eventi gratuiti sono confermati subito'}: i loro biglietti ti arrivano subito per email.</>}
+                  {gratuiti.length > 0 && <> {gratuiti.length === 1 ? `«${gratuiti[0].titolo}» è confermato subito` : 'Gli eventi gratuiti o da pagare sul posto sono confermati subito'}: i loro biglietti ti arrivano subito per email.</>}
                   {' '}Ti mostriamo subito il <strong>promemoria di pagamento</strong> (importo, causale, link) da scaricare, e te lo mandiamo anche per email.</p>
-              ) : <p className="bg-nota">Confermando ti mandiamo subito i biglietti per email.</p>}
+              ) : <p className="bg-nota">Confermando ti mandiamo subito i biglietti per email.{sulPosto > 0 && <> {fraseSulPosto(totaleIngresso, totaleEvento)}</>}</p>}
               {errore && <div className="errore" role="alert">{errore}</div>}
               <div className="bg-bottoni">
                 <button type="button" className="btn btn-primario btn-pieno btn-grande" disabled={invio} onClick={() => invia(false)}>
@@ -554,7 +569,7 @@ export default function Prenota({ b, carta }) {
           <div className="isc-totale bg-totale">
             {!scelti.length && <p className="piccolo muto">Scegli un evento per iniziare.</p>}
             {scelti.map((x) => <RigaRiepilogo key={x.id} s={x} r={righe[x.id]} />)}
-            {conclusi.length > 0 && <div className="somma"><strong>Totale</strong><strong>{totale ? euro(totale) : 'gratis'}</strong></div>}
+            {conclusi.length > 0 && somma}
           </div>
           {/* testo impostabile in Biglietteria → Email e biglietto */}
           <p className="piccolo muto" style={{ whiteSpace: 'pre-line' }}>{b.testo_riepilogo || NOTA_RIEPILOGO}</p>
@@ -563,6 +578,9 @@ export default function Prenota({ b, carta }) {
     </div>
   );
 }
+
+// «si paga all'ingresso» / «durante l'evento» (query 192–193): null = si paga online
+const dovePaga = (s) => (s?.paga_evento ? 'durante l\'evento' : s?.paga_ingresso ? 'all\'ingresso' : null);
 
 // una riga del riepilogo: l'importo compare solo quando l'evento è completato (persone comprese)
 function RigaRiepilogo({ s, r }) {
@@ -575,7 +593,7 @@ function RigaRiepilogo({ s, r }) {
         {x.fatto && (x.partecipanti || []).length > 0 && (
           <span className="bg-riep-persone">{x.partecipanti.map((y) => `${y.nome.trim()} ${y.cognome.trim()}`).join(' · ')}</span>
         )}</span>
-      <span>{x.fatto ? (x.totale ? euro(x.totale) : 'gratis') : '—'}</span>
+      <span>{x.fatto ? (x.totale ? <>{euro(x.totale)}{dovePaga(s) && <small className="bg-riep-ingresso"> {dovePaga(s)}</small>}</> : 'gratis') : '—'}</span>
     </div>
   );
 }
