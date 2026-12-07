@@ -207,7 +207,7 @@ function Spettacolo({ s, nPren, nAllievi = 0, aperto = false, apri = 0, altri = 
               <input type="color" value={v.colore || coloreEvento(s.ordine)} onChange={set('colore')} title="colore dell'evento (barra laterale, biglietti)" /></div>
             <div className="campo c3"><label>Capienza</label><input inputMode="numeric" value={v.capienza} onChange={set('capienza')} placeholder="senza limite" /></div>
             <div className="campo c3"><label>Max per prenotazione</label><input inputMode="numeric" value={v.max_per_prenotazione} onChange={set('max_per_prenotazione')} /></div>
-            <label className="spunta c6 bt-sp-spunta"><input type="checkbox" checked={v.chiuso} onChange={set('chiuso')} /><span>prenotazioni chiuse <span className="piccolo muto">(online si chiudono comunque da sole il giorno dell&apos;evento; la segreteria può sempre aggiungere e modificare)</span></span></label>
+            <label className="spunta c6 bt-sp-spunta"><input type="checkbox" checked={v.chiuso} onChange={set('chiuso')} /><span>prenotazioni chiuse <span className="piccolo muto">(online si chiudono comunque da sole alle 00:01 del giorno dell&apos;evento; la segreteria può sempre aggiungere e modificare)</span></span></label>
           </>
         )}
 
