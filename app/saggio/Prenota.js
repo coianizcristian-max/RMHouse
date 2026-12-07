@@ -49,7 +49,7 @@ const testoPostiSala = (s) => (s.posti_liberi == null ? '' : s.posti_liberi === 
 // Resta montato anche quando lo si toglie (solo nascosto): riscegliendolo, i dati inseriti ci sono ancora.
 function SceltaEvento({ s, visibile, dati, onChange, onTogli, onModifica }) {
   const opzioni = (s.extra || []).filter((o) => o.aperta !== false);
-  const fase = testoFase(s);
+  const fase = s.mostra_info_posti === false ? null : testoFase(s);
   const blocchi = [...(s.con_allievi ? ['allievo'] : []), 'posti', ...(opzioni.length ? ['extra'] : []), 'nomi'];
   const [livello, setLivello] = useState(0);         // fin dove si è arrivati (i blocchi si aprono uno sotto l'altro)
   const [chiuso, setChiuso] = useState(false);       // finito: si vede solo il riassunto
@@ -200,7 +200,7 @@ function SceltaEvento({ s, visibile, dati, onChange, onTogli, onModifica }) {
       {s.locandina_url && <img className="bg-evento-locandina" src={s.locandina_url} alt={`Locandina: ${s.titolo}`} />}
       {s.descrizione && <p className="bg-evento-descr">{s.descrizione}</p>}
       {fase && <p className={`bg-fase bg-fase-${fase.tipo}`}>{fase.testo}{testoPostiSala(s) ? <><br /><strong>{testoPostiSala(s)}</strong></> : null}</p>}
-      {!fase && testoPostiSala(s) && <p className="bg-fase"><strong>{testoPostiSala(s)}</strong></p>}
+      {!fase && s.mostra_info_posti !== false && testoPostiSala(s) && <p className="bg-fase"><strong>{testoPostiSala(s)}</strong></p>}
 
       {s.con_allievi && vedi('allievo') && (
         <div className="bg-blocco">
@@ -524,9 +524,9 @@ export default function Prenota({ b, carta }) {
                       <span>{quandoSpettacolo(x.inizio)}</span>
                       {x.descrizione && <span className="bg-spettacolo-descr">{x.descrizione}</span>}
                       <span className="piccolo">{prezzoSpettacolo(x)}</span>
-                      {!x.chiuso && !pieno && x.fase === 'libera' && <span className="bg-fase-chip bg-fase-libera">Posti aperti a tutti fino a esaurimento</span>}
-                      {!x.chiuso && !pieno && x.fase === 'riservata' && <span className="bg-fase-chip bg-fase-riservata">Posti riservati agli allievi{x.liberi_dal ? ` fino al ${giornoPrima(x.liberi_dal)}` : ''}</span>}
-                      {!x.chiuso && !pieno && testoPostiSala(x) && <span className={`piccolo${x.posti_liberi <= 20 ? ' bg-pochi' : ''}`}>{testoPostiSala(x)}</span>}
+                      {!x.chiuso && !pieno && x.mostra_info_posti !== false && x.fase === 'libera' && <span className="bg-fase-chip bg-fase-libera">Posti aperti a tutti fino a esaurimento</span>}
+                      {!x.chiuso && !pieno && x.mostra_info_posti !== false && x.fase === 'riservata' && <span className="bg-fase-chip bg-fase-riservata">Posti riservati agli allievi{x.liberi_dal ? ` fino al ${giornoPrima(x.liberi_dal)}` : ''}</span>}
+                      {!x.chiuso && !pieno && x.mostra_info_posti !== false && testoPostiSala(x) && <span className={`piccolo${x.posti_liberi <= 20 ? ' bg-pochi' : ''}`}>{testoPostiSala(x)}</span>}
                       {x.chiuso ? <span className="tag tag-neutro">chiuso</span> : pieno ? <span className="bg-esaurito">{testoEsaurito(x)}</span> : null}
                     </button>
                   );

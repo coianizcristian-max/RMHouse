@@ -142,7 +142,7 @@ function Spettacolo({ s, nPren, nAllievi = 0, aperto = false, altri = [], onSalv
     liberi_dal: s.liberi_dal || '', capienza: s.capienza == null ? '' : String(s.capienza), max_per_prenotazione: String(s.max_per_prenotazione),
     contributo: euroTesto(s.contributo_cent), contributo_per_posto: s.contributo_per_posto, offerta_libera: s.offerta_libera,
     pagamento: s.paga_evento ? 'evento' : s.paga_ingresso ? 'ingresso' : 'online', chiuso: s.chiuso,
-    biglietti_extra: !!s.biglietti_extra, extra_max: s.extra_max == null ? '' : String(s.extra_max),
+    biglietti_extra: !!s.biglietti_extra, extra_max: s.extra_max == null ? '' : String(s.extra_max), mostra_info_posti: s.mostra_info_posti !== false,
   });
   const [extra, setExtra] = useState((s.extra || []).map((o) => ({ ...o, prezzo: euroTesto(o.prezzo_cent), entro: o.entro || '', descrizione: o.descrizione || '' })));
   const setOpz = (k, campo) => (e) => setExtra((v) => v.map((o, i) => (i === k ? { ...o, [campo]: e.target.value } : o)));
@@ -164,9 +164,10 @@ function Spettacolo({ s, nPren, nAllievi = 0, aperto = false, altri = [], onSalv
         prezzo_cent: centDa(o.prezzo) || 0, entro: o.entro || null, paga: ['online', 'ingresso', 'evento'].includes(o.paga) ? o.paga : 'biglietti' })),
       paga_ingresso: v.pagamento === 'ingresso', paga_evento: v.pagamento === 'evento', chiuso: v.chiuso,
       biglietti_extra: !!v.biglietti_extra, extra_max: v.extra_max === '' ? null : Math.max(0, Number(v.extra_max) || 0),
+      mostra_info_posti: !!v.mostra_info_posti,
       tariffe: tariffe.filter((t) => t.nome.trim()).map((t) => ({ id: t.id || idOpzione(t.nome), nome: t.nome.trim(), prezzo_cent: centDa(t.prezzo) || 0, nota: t.nota.trim() || null })),
     }).eq('id', s.id);
-    setEsito(error ? (/biglietti_extra|tariffe|extra_max/.test(error.message) ? 'Manca la query 196 su Supabase.' : /paga_evento/.test(error.message) ? 'Manca la query 193 su Supabase.' : /paga_ingresso/.test(error.message) ? 'Manca la query 192 su Supabase.' : `Non salvato: ${error.message}`) : 'Salvato ✓');
+    setEsito(error ? (/mostra_info_posti/.test(error.message) ? 'Manca la query 199 su Supabase.' : /biglietti_extra|tariffe|extra_max/.test(error.message) ? 'Manca la query 196 su Supabase.' : /paga_evento/.test(error.message) ? 'Manca la query 193 su Supabase.' : /paga_ingresso/.test(error.message) ? 'Manca la query 192 su Supabase.' : `Non salvato: ${error.message}`) : 'Salvato ✓');
     if (!error) onSalvato();
   }
   async function elimina() {
@@ -259,6 +260,8 @@ function Spettacolo({ s, nPren, nAllievi = 0, aperto = false, altri = [], onSalv
                   <span>oltre ai posti inclusi (gratuiti) si possono prendere <strong>altri biglietti a pagamento</strong> (tariffe in «Biglietti e pagamento»)</span></label>
                 {v.biglietti_extra && <div className="campo c4"><label>Al massimo in più per allievo</label>
                   <input inputMode="numeric" value={v.extra_max} onChange={set('extra_max')} placeholder="senza limite" /></div>}
+                <label className="spunta c12 bt-sp-spunta"><input type="checkbox" checked={v.mostra_info_posti} onChange={set('mostra_info_posti')} />
+                  <span>mostra nella prenotazione il riquadro «Posti riservati: ogni allievo/a ha N posti… · Posti ancora disponibili in sala»</span></label>
               </>
             ) : <p className="piccolo muto c12">Senza allievi chiunque prenota liberamente fino alla capienza.</p>}
           </>
