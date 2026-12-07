@@ -1018,6 +1018,7 @@ function AggiungiIscritti({ spettacoli, allievi, onChiudi, onFatto }) {
 }
 
 // Email della biglietteria non ancora partite (es. limite giornaliero di Resend finito): si vedono in evidenza
+const SPIEGA_CONSEGNA = { bounced: 'rimbalzata: indirizzo inesistente o casella piena', failed: 'Resend non è riuscito a spedirla', suppressed: 'bloccata: l\'indirizzo era già rimbalzato o ha segnalato spam', canceled: 'annullata' };
 const TIPI_EMAIL = { biglietti: 'biglietti', promemoria: 'promemoria di pagamento', gratis: 'conferma (gratis)' };
 // i messaggi di Resend tradotti in parole semplici
 const LIMITE_RE = /limite|quota|daily|month/i;
@@ -1052,6 +1053,7 @@ function EmailFerme({ b, giro }) {
   }, [ferme, b.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!righe || !righe.length) return null;
   const errori = righe.filter((r) => r.stato === 'errore').length;
+  const nonConsegnate = righe.filter((r) => r.stato === 'non_consegnata').length;
   const adesso = Date.now();
   const futura = (r) => r.stato === 'in_coda' && new Date(r.programmato_per) > adesso + 60000;
   const rimandate = righe.filter((r) => futura(r) && LIMITE_RE.test(r.errore || '')).length;       // limite di Resend
@@ -1062,13 +1064,13 @@ function EmailFerme({ b, giro }) {
     carica();
   }
   return (
-    <div className={`bt-email-ferme${errori ? ' con-errori' : ''}`} role="status">
-      <p><strong>⚠ {righe.length} email non ancora partite</strong>
+    <div className={`bt-email-ferme${errori || nonConsegnate ? ' con-errori' : ''}`} role="status">
+      <p><strong>⚠ {righe.length - nonConsegnate > 0 ? `${righe.length - nonConsegnate} email non ancora partite` : ''}{righe.length - nonConsegnate > 0 && nonConsegnate ? ' · ' : ''}{nonConsegnate ? `${nonConsegnate} non consegnate` : ''}</strong>
         {errori ? ` · ${errori} non riuscite` : ''}{rimandate ? ` · ${rimandate} rimandate (limite di invio raggiunto)` : ''}{riprovano ? ` · ${riprovano} in attesa di un nuovo tentativo` : ''}
         {' '}<button type="button" className="link-btn piccolo" onClick={() => setAperte((x) => !x)}>{aperte ? 'nascondi' : 'vedi quali'}</button>
         {(errori > 0 || riprovano > 0) && <> <button type="button" className="btn btn-piccolo" onClick={() => riprova()}>Rispedisci adesso</button></>}
       </p>
-      {rimandate > 0 && !aperte && <p className="piccolo">Non si perdono: ripartono da sole appena il limite si libera (di solito domani mattina).</p>}
+      {rimandate > 0 && !aperte && <p className="piccolo">Non si perdono: partono tutte insieme, in un blocco unico, alle 23:55. Se Resend ne rifiutasse qualcuna, ripartono da sole dopo l'azzeramento (01:05).</p>}
       {esito && <p className="piccolo">{esito}</p>}
       <p className="piccolo muto">Si aggiorna da solo ogni 30 secondi.</p>
       {aperte && (
@@ -1077,9 +1079,9 @@ function EmailFerme({ b, giro }) {
             <li key={r.id}>
               <span><strong>{r.codice}</strong> · {TIPI_EMAIL[r.tipo] || r.tipo} · {r.destinatario}</span>
               <span className="piccolo">
-                {r.stato === 'errore' ? <b className="rosso">non riuscita</b> : futura(r) ? `${LIMITE_RE.test(r.errore || '') ? 'parte' : `tentativo ${r.tentativi + 1} di 3`} ${quandoBreve(r.programmato_per)}` : 'in partenza'}
-                {r.errore ? ` · ${spiegaErrore(r.errore)}` : ''}
-                {(r.stato === 'errore' || futura(r)) && <> <button type="button" className="link-btn piccolo" onClick={() => riprova(r.id)}>rispedisci</button></>}
+                {r.stato === 'non_consegnata' ? <b className="rosso">non consegnata · {SPIEGA_CONSEGNA[(r.errore || '').replace('consegna: ', '')] || r.errore} · correggi l&apos;email con «Modifica» e premi «Rimanda email»</b> : r.stato === 'errore' ? <b className="rosso">non riuscita</b> : futura(r) ? `${LIMITE_RE.test(r.errore || '') ? 'parte' : `tentativo ${r.tentativi + 1} di 3`} ${quandoBreve(r.programmato_per)}` : 'in partenza'}
+                {r.errore && r.stato !== 'non_consegnata' ? ` · ${spiegaErrore(r.errore)}` : ''}
+                {r.stato !== 'non_consegnata' && (r.stato === 'errore' || futura(r)) && <> <button type="button" className="link-btn piccolo" onClick={() => riprova(r.id)}>rispedisci</button></>}
               </span>
             </li>
           ))}
