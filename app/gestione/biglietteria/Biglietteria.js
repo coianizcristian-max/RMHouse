@@ -444,6 +444,7 @@ function Allievi({ b, spettacoli, allievi, prenotati, onFatto }) {
   const [sostituisci, setSostituisci] = useState(false);
   const [esito, setEsito] = useState('');
   const [cerca, setCerca] = useState('');
+  const [filtroPosti, setFiltroPosti] = useState({});   // evento → '' | 'zero' | 'piu' | 'meno'
   const conAllieviSp = spettacoli.filter((x) => x.con_allievi);
   const [spScelto, setSpScelto] = useState(conAllieviSp.length === 1 ? conAllieviSp[0].id : '');
   const [ordineNomi, setOrdineNomi] = useState('');        // '' = indovinato dal file
@@ -568,16 +569,32 @@ function Allievi({ b, spettacoli, allievi, prenotati, onFatto }) {
 
       {conAllievi.map((s) => {
         const di = allievi.filter((a) => a.spettacolo_id === s.id);
-        const visti = di.filter((a) => !q || `${a.nome} ${a.cognome} ${a.gruppo || ''}`.toLowerCase().includes(q));
+        // riepilogo dei posti per allievo (frecce ▼▲ / query): senza posti, con posti in più, con meno posti
+        const base = s.posti_per_allievo;
+        const zero = di.filter((a) => a.posti === 0), piu = di.filter((a) => a.posti != null && a.posti > base), meno = di.filter((a) => a.posti != null && a.posti > 0 && a.posti < base);
+        const extraTot = piu.reduce((n, a) => n + a.posti - base, 0);
+        const postiTot = di.reduce((n, a) => n + (a.posti ?? base), 0);
+        const fp = filtroPosti[s.id] || '';
+        const visti = di.filter((a) => (!q || `${a.nome} ${a.cognome} ${a.gruppo || ''}`.toLowerCase().includes(q))
+          && (!fp || (fp === 'zero' && a.posti === 0) || (fp === 'piu' && a.posti != null && a.posti > base) || (fp === 'meno' && a.posti != null && a.posti > 0 && a.posti < base)));
+        const scegli = (k) => setFiltroPosti((x) => ({ ...x, [s.id]: x[s.id] === k ? '' : k }));
         const gruppi = [...new Set(di.flatMap((a) => (a.gruppo || 'Altri').split(' | ')))].sort();
         return (
           <section key={s.id} className="pannello">
             <h3>{s.ordine} · {s.titolo} <span className="muto piccolo">· {di.length} allievi in {gruppi.length} gruppi · {s.posti_per_allievo} posti ciascuno</span></h3>
             <NuovoAllievo s={s} gruppi={gruppi} onFatto={onFatto} />
-            {di.some((a) => a.posti != null) && <p className="piccolo muto">Con posti diversi: {di.filter((a) => a.posti != null).map((a) => `${a.nome} ${a.cognome} (${a.posti})`).join(', ')}</p>}
             {di.length > 0 && (
-              <details>
-                <summary>Elenco</summary>
+              <div className="bt-posti-riep">
+                <span className="piccolo">Posti riservati agli allievi: <strong>{postiTot}</strong></span>
+                {zero.length > 0 && <button type="button" className="bt-chip rosso" aria-pressed={fp === 'zero'} onClick={() => scegli('zero')}>{zero.length} senza posti</button>}
+                {piu.length > 0 && <button type="button" className="bt-chip arancio" aria-pressed={fp === 'piu'} onClick={() => scegli('piu')}>{piu.length} con posti in più (+{extraTot})</button>}
+                {meno.length > 0 && <button type="button" className="bt-chip" aria-pressed={fp === 'meno'} onClick={() => scegli('meno')}>{meno.length} con meno posti</button>}
+                {fp && <button type="button" className="link-btn piccolo" onClick={() => scegli(fp)}>mostra tutti</button>}
+              </div>
+            )}
+            {di.length > 0 && (
+              <details open={!!fp || undefined} key={fp || 'tutti'}>
+                <summary>Elenco{fp ? ` · ${visti.length} ${fp === 'zero' ? 'senza posti' : fp === 'piu' ? 'con posti in più' : 'con meno posti'}` : ''}</summary>
                 <input className="bt-cerca" value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="Cerca" aria-label="Cerca allievo" />
                 <ul className="bt-allievi">
                   {visti.map((a) => (

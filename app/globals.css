@@ -5627,3 +5627,10 @@ body:has(.sportello) .bottone-rapide { display: none; }
   .bt-opzione > button { grid-column: 3; }
 }
 .bg-extra-dove { color: #8a5a00; font-style: normal; font-weight: 600; }
+
+/* 247 — riepilogo posti per allievo */
+.bt-posti-riep { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; margin: .4rem 0; }
+.bt-chip { border: 1px solid var(--linea, #ddd); background: #fff; border-radius: 999px; padding: .2rem .7rem; font-size: .85rem; font-weight: 600; cursor: pointer; }
+.bt-chip.rosso { border-color: #f1a7ae; background: #fdecee; color: #a4161a; }
+.bt-chip.arancio { border-color: #e8a33d; background: #fff6e5; color: #8a5a00; }
+.bt-chip[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: 1px; }
