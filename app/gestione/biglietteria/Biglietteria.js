@@ -409,15 +409,17 @@ function stampaAllievi(s, elenco, base, filtro, ordina) {
   const tabella = (lista) => `<table><thead><tr><th>#</th><th>${ordina === 'nome' ? 'Nome Cognome' : 'Cognome Nome'}</th><th>Gruppo</th><th>Posti</th><th>Data di nascita</th></tr></thead><tbody>${
     lista.map((a, i) => `<tr><td>${i + 1}</td><td>${SCAPPA(ordina === 'nome' ? `${a.nome} ${a.cognome}` : `${a.cognome} ${a.nome}`)}</td><td>${SCAPPA((a.gruppo || '').replaceAll(' | ', ', '))}</td><td class="n">${a.posti ?? base}</td><td>${a.data_nascita ? SCAPPA(new Date(a.data_nascita).toLocaleDateString('it-IT')) : ''}</td></tr>`).join('')}</tbody></table>`;
   const titoloFiltro = filtro === 'zero' ? ' · senza posti' : filtro === 'piu' ? ` · con più di ${base} posti` : filtro === 'meno' ? ` · con meno di ${base} posti` : '';
-  const w = window.open('', '_blank');
-  if (!w) { alert('Il browser ha bloccato la finestra di stampa: consenti i popup per questo sito.'); return; }
-  w.document.write(`<!doctype html><html lang="it"><head><meta charset="utf-8"><title>Allievi · ${SCAPPA(s.titolo)}</title><style>
-    body{font:12px/1.35 system-ui,sans-serif;margin:16px;color:#111} h1{font-size:16px;margin:0 0 4px} p{margin:0 0 10px;color:#555}
-    h2{font-size:13px;margin:14px 0 4px;text-transform:uppercase} table{border-collapse:collapse;width:100%;margin-bottom:8px}
-    th,td{border:1px solid #bbb;padding:3px 6px;text-align:left} th{background:#eee} td.n{text-align:center;font-weight:700} tr{break-inside:avoid}
-  </style></head><body><h1>${SCAPPA(s.titolo)}</h1><p>Elenco allievi${titoloFiltro} · ${righe.length} allievi · posti in totale ${righe.reduce((n, a) => n + (a.posti ?? base), 0)}</p>${
-    blocchi.map(([g, l]) => `${g ? `<h2>${SCAPPA(g)} (${l.length})</h2>` : ''}${tabella(l)}`).join('')}<script>window.onload=()=>{window.print()}</script></body></html>`);
-  w.document.close();
+  // si stampa dalla pagina stessa (niente finestre nuove: i browser e le regole di sicurezza del sito le bloccano)
+  document.getElementById('stampa-allievi')?.remove();
+  const box = document.createElement('div');
+  box.id = 'stampa-allievi';
+  box.innerHTML = `<h1>${SCAPPA(s.titolo)}</h1><p>Elenco allievi${titoloFiltro} · ${righe.length} allievi · posti in totale ${righe.reduce((n, a) => n + (a.posti ?? base), 0)}</p>${
+    blocchi.map(([g, l]) => `${g ? `<h2>${SCAPPA(g)} (${l.length})</h2>` : ''}${tabella(l)}`).join('')}`;
+  document.body.appendChild(box);
+  document.body.classList.add('stampa-solo-allievi');
+  const fine = () => { document.body.classList.remove('stampa-solo-allievi'); box.remove(); window.removeEventListener('afterprint', fine); };
+  window.addEventListener('afterprint', fine);
+  setTimeout(() => window.print(), 50);
 }
 function esportaAllievi(s, elenco, base) {
   const c = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;

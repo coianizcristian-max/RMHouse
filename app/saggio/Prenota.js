@@ -142,7 +142,8 @@ function SceltaEvento({ s, visibile, dati, onChange, onTogli, onModifica }) {
   const pizze = scelteExtra.reduce((n, o) => n + o.quantita, 0);
   const ripetuto = persone.find((x, k) => normale(x) && persone.findIndex((y) => normale(y) === normale(x)) !== k);
   const mancaBlocco = {
-    allievo: s.limite_allievo && allievo && allievo.rimasti < 1 && !(s.biglietti_extra && (allievo.extra_ammessi ?? 1) > 0) ? `Attenzione: tutti i posti disponibili per ${allievo.nome} sono già stati usati.`
+    allievo: allievo?.non_saldato ? 'Quota spettacolo non saldata: rivolgersi alla segreteria.'
+      : s.limite_allievo && allievo && allievo.rimasti < 1 && !(s.biglietti_extra && (allievo.extra_ammessi ?? 1) > 0) ? `Attenzione: tutti i posti disponibili per ${allievo.nome} sono già stati usati.`
       : s.limite_allievo && !allievo ? (chiedi ? 'Scegli gruppo e allievo/a e conferma con la data di nascita.' : 'Scegli gruppo e allievo/a.')
       : allievoId && !allievo ? (chiedi ? 'Conferma l\'allievo/a con la data di nascita (o togli la scelta).' : 'Attendi il controllo dell\'allievo/a.') : '',
     posti: maxPosti < 1 ? (s.posti_liberi === 0 ? testoEsaurito(s) : 'Non ci sono più posti disponibili.') : '',
@@ -154,7 +155,7 @@ function SceltaEvento({ s, visibile, dati, onChange, onTogli, onModifica }) {
   function continua() {
     const m = mancaBlocco[blocchi[livello]];
     if (blocchi[livello] === 'extra' && m) setSegnaZero(true);
-    if (blocchi[livello] === 'allievo' && s.limite_allievo && allievo && allievo.rimasti < 1 && !s.biglietti_extra) return; // c'è già l'avviso rosso
+    if (blocchi[livello] === 'allievo' && allievo && (allievo.non_saldato || (s.limite_allievo && allievo.rimasti < 1 && !s.biglietti_extra))) return; // c'è già l'avviso rosso
     if (m) { setAvviso(m); return; }
     setAvviso('');
     if (livello < blocchi.length - 1) setLivello(livello + 1); else setChiuso(true);
@@ -271,10 +272,16 @@ function SceltaEvento({ s, visibile, dati, onChange, onTogli, onModifica }) {
               {verifica.errore && <div className="errore" role="alert">{verifica.errore}</div>}
             </div>
           )}
-          {allievo && s.limite_allievo && allievo.rimasti < 1 && s.biglietti_extra && (
+          {allievo?.non_saldato && (
+            <div className="bg-avviso-rosso" role="alert">{'Non ci risulta saldata la quota spettacolo, pertanto non ha diritto ad alcun ingresso. Rivolgersi alla segreteria per il saldo e l\'attivazione dei posti da prenotare.'}</div>
+          )}
+          {allievo && !allievo.non_saldato && allievo.posti_segreteria > allievo.posti_allievo && (
+            <p className="bg-avviso-info bg-avviso-extra">Per i posti extra richiesti, rivolgersi alla segreteria per vedere la disponibilità.</p>
+          )}
+          {allievo && !allievo.non_saldato && s.limite_allievo && allievo.rimasti < 1 && s.biglietti_extra && (
             <p className="bg-avviso-info">I posti inclusi per {allievo.nome} sono già stati usati: puoi prendere altri biglietti a pagamento ({testoTariffe(s)}).</p>
           )}
-          {allievo && s.limite_allievo && allievo.rimasti < 1 && !s.biglietti_extra && (
+          {allievo && !allievo.non_saldato && s.limite_allievo && allievo.rimasti < 1 && !s.biglietti_extra && (
             <div className="bg-avviso-rosso" role="alert">Attenzione: tutti i posti disponibili per <strong>{allievo.nome}</strong> sono già stati usati
               ({allievo.gia_prenotati} su {allievo.posti_allievo ?? s.posti_per_allievo}).{s.liberi_dal ? ` Dal ${dataBreve(s.liberi_dal)} potrai prenotare altri posti, se in sala ne restano.` : ''}</div>
           )}

@@ -5651,3 +5651,18 @@ body:has(.sportello) .bottone-rapide { display: none; }
 .bt-azioni-allievo { display: inline-flex; gap: .3rem; white-space: nowrap; }
 .bt-allievi li.bt-modifica-allievo { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .4rem .7rem; align-items: end; background: #fafafa; padding: .6rem; }
 .bt-allievi li.bt-modifica-allievo .azioni { grid-column: 1 / -1; align-items: center; }
+
+/* 252b — stampa dell'elenco allievi dalla pagina stessa */
+#stampa-allievi { display: none; }
+@media print {
+  body.stampa-solo-allievi > *:not(#stampa-allievi) { display: none !important; }
+  body.stampa-solo-allievi #stampa-allievi { display: block; font: 11pt/1.35 system-ui, sans-serif; color: #000; }
+  #stampa-allievi h1 { font-size: 15pt; margin: 0 0 4px; }
+  #stampa-allievi p { margin: 0 0 8px; color: #444; }
+  #stampa-allievi h2 { font-size: 11pt; margin: 12px 0 4px; text-transform: uppercase; }
+  #stampa-allievi table { border-collapse: collapse; width: 100%; margin-bottom: 6px; }
+  #stampa-allievi th, #stampa-allievi td { border: 1px solid #999; padding: 2px 5px; text-align: left; }
+  #stampa-allievi th { background: #eee; }
+  #stampa-allievi td.n { text-align: center; font-weight: 700; }
+  #stampa-allievi tr { break-inside: avoid; }
+}
