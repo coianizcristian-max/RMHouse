@@ -5666,3 +5666,18 @@ body:has(.sportello) .bottone-rapide { display: none; }
   #stampa-allievi td.n { text-align: center; font-weight: 700; }
   #stampa-allievi tr { break-inside: avoid; }
 }
+
+/* 255 — riquadri evento cliccabili, sezioni dell'evento come veri pulsanti */
+.bt-tessera-clic { text-align: left; font: inherit; color: inherit; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.bt-tessera-clic:hover, .bt-tessera-clic:focus-visible { border-color: var(--rosso); box-shadow: 0 4px 14px rgba(0,0,0,.08); transform: translateY(-1px); }
+.bt-tessera-apri { color: var(--rosso); font-weight: 700; margin-top: 4px; }
+.bt-spettacolo { scroll-margin-top: 12px; }
+.bt-sp-apri-aperto { display: none; }
+.bt-spettacolo[open] .bt-sp-apri { visibility: visible; }
+.bt-spettacolo[open] .bt-sp-apri-chiuso { display: none; }
+.bt-spettacolo[open] .bt-sp-apri-aperto { display: inline; color: var(--testo-2, #666); }
+.bt-sp-schede { align-items: center; gap: 6px; padding: 10px 16px; margin-bottom: 4px; background: var(--carta); border-bottom: 1px solid var(--linea); }
+.bt-sp-schede-tit { font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--testo-2, #666); margin-right: 4px; }
+.bt-sp-schede button { border: 1.5px solid var(--linea); background: var(--bianco); color: var(--testo); border-radius: 10px; padding: .45rem .95rem; font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.08); transition: border-color .15s, background .15s; }
+.bt-sp-schede button:hover { border-color: var(--rosso); }
+.bt-sp-schede button[aria-pressed="true"] { background: var(--rosso); border-color: var(--rosso); color: #fff; box-shadow: none; }

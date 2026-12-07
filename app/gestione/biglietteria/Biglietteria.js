@@ -136,7 +136,14 @@ function Nuova({ palestraId, onFatto }) {
 const idOpzione = (nome) => `${nome.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'extra'}-${Math.random().toString(36).slice(2, 6)}`;
 
 // ---------------------------------------------------------------- uno spettacolo (modifica)
-function Spettacolo({ s, nPren, nAllievi = 0, aperto = false, altri = [], onSalvato }) {
+function Spettacolo({ s, nPren, nAllievi = 0, aperto = false, apri = 0, altri = [], onSalvato }) {
+  // apri: cambia ogni volta che dal riquadro in alto si sceglie questo evento → si apre e ci si porta sopra
+  const rif = useRef(null);
+  useEffect(() => {
+    if (!apri || !rif.current) return;
+    rif.current.open = true;
+    rif.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [apri]);
   const [v, setV] = useState({
     titolo: s.titolo, descrizione: s.descrizione || '', inizio: perInput(s.inizio), con_allievi: s.con_allievi, chiedi_nascita: s.chiedi_nascita !== false, scelta_allievo: s.scelta_allievo || 'gruppo', capienza_con_allievi: !!s.capienza_con_allievi, locandina_url: s.locandina_url || null, colore: s.colore || '', accetta_durante: s.accetta_durante || [], frase_offerta: s.frase_offerta || '', posti_per_allievo: String(s.posti_per_allievo),
     liberi_dal: s.liberi_dal || '', capienza: s.capienza == null ? '' : String(s.capienza), max_per_prenotazione: String(s.max_per_prenotazione),
@@ -177,14 +184,15 @@ function Spettacolo({ s, nPren, nAllievi = 0, aperto = false, altri = [], onSalv
     if (error) setEsito(`Non eliminato: ${error.message}`); else onSalvato();
   }
   return (
-    <details className="pannello bt-spettacolo" open={aperto}>
+    <details ref={rif} className="pannello bt-spettacolo" open={aperto}>
       <summary className="bt-sp-testa">
         <strong><span className="bt-sp-pallino" style={{ background: v.colore || coloreEvento(s.ordine) }} aria-hidden="true" />{s.ordine} · {v.titolo || 'Evento'}</strong>
         <span className="piccolo muto">{v.inizio ? quandoSpettacolo(daInput(v.inizio)) : ''}{v.capienza ? ` · ${v.capienza} posti` : ''}{centDa(v.contributo) ? ` · ${v.contributo} €` : ' · gratis'}{v.pagamento === 'ingresso' ? ' · all\'ingresso' : v.pagamento === 'evento' ? ' · durante l\'evento' : ''}{v.con_allievi ? ' · con allievi' : ''}{v.chiuso ? ' · chiuso' : ''}</span>
-        <span className="bt-sp-apri piccolo">modifica</span>
+        <span className="bt-sp-apri piccolo"><span className="bt-sp-apri-chiuso">modifica ▾</span><span className="bt-sp-apri-aperto">chiudi ▴</span></span>
       </summary>
       {/* schede: una cosa alla volta (Generale · Biglietti e pagamento · Allievi · Opzioni extra · Pagina e ingresso) */}
       <nav className="bt-sp-schede" aria-label="Impostazioni dell'evento">
+        <span className="bt-sp-schede-tit">Sezioni:</span>
         {[['base', 'Generale'], ['prezzi', 'Biglietti e pagamento'], ['allievi', v.con_allievi ? 'Allievi ✓' : 'Allievi'],
           ['extra', `Opzioni extra${extra.filter((o) => o.nome.trim()).length ? ` (${extra.filter((o) => o.nome.trim()).length})` : ''}`], ['pagina', 'Pagina e ingresso']].map(([k, t]) => (
           <button key={k} type="button" aria-pressed={sez === k} onClick={() => setSez(k)}>{t}</button>
@@ -199,7 +207,7 @@ function Spettacolo({ s, nPren, nAllievi = 0, aperto = false, altri = [], onSalv
               <input type="color" value={v.colore || coloreEvento(s.ordine)} onChange={set('colore')} title="colore dell'evento (barra laterale, biglietti)" /></div>
             <div className="campo c3"><label>Capienza</label><input inputMode="numeric" value={v.capienza} onChange={set('capienza')} placeholder="senza limite" /></div>
             <div className="campo c3"><label>Max per prenotazione</label><input inputMode="numeric" value={v.max_per_prenotazione} onChange={set('max_per_prenotazione')} /></div>
-            <label className="spunta c6 bt-sp-spunta"><input type="checkbox" checked={v.chiuso} onChange={set('chiuso')} /><span>prenotazioni chiuse</span></label>
+            <label className="spunta c6 bt-sp-spunta"><input type="checkbox" checked={v.chiuso} onChange={set('chiuso')} /><span>prenotazioni chiuse <span className="piccolo muto">(online si chiudono comunque da sole il giorno dell&apos;evento; la segreteria può sempre aggiungere e modificare)</span></span></label>
           </>
         )}
 
@@ -1332,6 +1340,7 @@ function SvuotaPrenotazioni({ b, n, onFatto }) {
 export default function Biglietteria({ palestraId, tutte, b, spettacoli, allievi, prenotazioni, riepilogo, biglietti = [], stripe }) {
   const router = useRouter();
   const [scheda, setScheda] = useState(spettacoli.length ? 'prenotazioni' : 'spettacoli');
+  const [daAprire, setDaAprire] = useState(null);
   const [filtro, setFiltro] = useState('da_pagare');
   const [aggiungi, setAggiungi] = useState(false);
   const [sp, setSp] = useState('');
@@ -1439,12 +1448,13 @@ export default function Biglietteria({ palestraId, tutte, b, spettacoli, allievi
 
       <div className="bt-riepilogo">
         {riepilogo.map((r) => (
-          <div key={r.spettacolo_id} className="bt-tessera">
+          <button key={r.spettacolo_id} type="button" className="bt-tessera bt-tessera-clic" title="Apri l'evento" onClick={() => { setScheda('spettacoli'); setDaAprire((x) => ({ id: r.spettacolo_id, n: (x?.n || 0) + 1 })); }}>
             <strong>{r.titolo}</strong>
             <span>{r.posti_confermati}{r.capienza != null ? ` / ${r.capienza}` : ''} posti confermati{r.posti_in_attesa ? ` · ${r.posti_in_attesa} da pagare` : ''}</span>
             <span className="piccolo">{r.allievi ? `${r.allievi} allievi in elenco · ` : ''}{r.pizze ? `${r.pizze} extra ordinati · ` : ''}incassato {euro(r.incassato_cent)}{r.da_incassare_cent ? ` · attesi ${euro(r.da_incassare_cent)}` : ''}{r.ingresso_cent ? ` · all'ingresso ${euro(r.ingresso_cent)}` : ''}{r.evento_cent ? ` · durante l'evento ${euro(r.evento_cent)} (non incassati dalla scuola)` : ''}</span>
             {r.entrati > 0 && <span className="piccolo">entrati {r.entrati}</span>}
-          </div>
+            <span className="bt-tessera-apri piccolo">apri l&apos;evento ›</span>
+          </button>
         ))}
       </div>
 
@@ -1484,7 +1494,7 @@ export default function Biglietteria({ palestraId, tutte, b, spettacoli, allievi
 
       {scheda === 'spettacoli' && (
         <>
-          {spettacoli.map((s) => <Spettacolo key={`${s.id}-${s.inizio}-${s.titolo}`} s={s} nPren={prenotazioni.filter((p) => p.spettacolo_id === s.id).length} nAllievi={allievi.filter((a) => a.spettacolo_id === s.id).length} aperto={spettacoli.length === 1} altri={spettacoli.filter((x) => x.id !== s.id)} onSalvato={aggiorna} />)}
+          {spettacoli.map((s) => <Spettacolo key={`${s.id}-${s.inizio}-${s.titolo}`} s={s} nPren={prenotazioni.filter((p) => p.spettacolo_id === s.id).length} nAllievi={allievi.filter((a) => a.spettacolo_id === s.id).length} aperto={spettacoli.length === 1} apri={daAprire?.id === s.id ? daAprire.n : 0} altri={spettacoli.filter((x) => x.id !== s.id)} onSalvato={aggiorna} />)}
           {spettacoli.length === 0 && <div className="vuoto">Nessun evento ancora: aggiungine uno (o quanti ne servono).</div>}
           <button type="button" className="btn" onClick={nuovoSpettacolo}>Aggiungi un evento</button>
           <p className="piccolo muto">Gli orari sono quelli del giorno scelto: {spettacoli.map((s) => quandoSpettacolo(s.inizio)).join(' · ')}</p>
