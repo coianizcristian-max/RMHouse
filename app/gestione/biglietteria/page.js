@@ -19,7 +19,7 @@ export default async function PaginaBiglietteria({ searchParams }) {
     const ids = (spettacoli || []).map((s) => s.id);
     if (ids.length) {
       [{ data: allievi }, { data: prenotazioni }, { data: riepilogo }] = await Promise.all([
-        supabase.from('biglietteria_allievi').select('id, spettacolo_id, nome, cognome, gruppo, data_nascita').in('spettacolo_id', ids).order('cognome').order('nome').limit(5000),
+        supabase.from('biglietteria_allievi').select('id, spettacolo_id, nome, cognome, gruppo, data_nascita, posti').in('spettacolo_id', ids).order('cognome').order('nome').limit(5000),
         supabase.from('biglietteria_prenotazioni').select('*').in('spettacolo_id', ids).order('created_at', { ascending: false }).limit(5000),
         supabase.rpc('biglietteria_riepilogo', { p_biglietteria: scelta.id }),
       ]);
