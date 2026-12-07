@@ -17,7 +17,7 @@ const riga = (x = {}) => ({
   posti: intero(x.posti, 0, 100),
   extra: Array.isArray(x.extra) ? x.extra.slice(0, 20).map((o) => ({ id: testo(o?.id, 40), quantita: intero(o?.quantita, 0, 50) })).filter((o) => o.id && o.quantita > 0) : [],
   offerta_cent: intero(x.offerta_cent, 0, 100000),
-  partecipanti: Array.isArray(x.partecipanti) ? x.partecipanti.slice(0, 100).map((y) => ({ nome: testo(y?.nome, 60), cognome: testo(y?.cognome, 60) })) : [],
+  partecipanti: Array.isArray(x.partecipanti) ? x.partecipanti.slice(0, 100).map((y) => ({ nome: testo(y?.nome, 60), cognome: testo(y?.cognome, 60), ...(y?.tariffa ? { tariffa: testo(y.tariffa, 40) } : {}) })) : [],
 });
 
 // Prenotazione dalla pagina pubblica: uno o più eventi insieme, un solo pagamento (query 173)

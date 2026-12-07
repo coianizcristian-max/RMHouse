@@ -9,7 +9,7 @@ export const BIGLIETTO_BASE = {
 
 // Un biglietto = una schermata di telefono: logo, immagine, titolo, evento, persona, QR grande, testi.
 // Usato dalla pagina dei biglietti e dall'anteprima della segreteria.
-export default function Biglietto({ g = {}, nEvento, coloreEv, evento, spettacolo, inizio, nome, allievo, extra, numero, di, codice, url, usato = false }) {
+export default function Biglietto({ g = {}, nEvento, coloreEv, evento, spettacolo, inizio, nome, allievo, extra, tariffa, numero, di, codice, url, usato = false }) {
   const c = { ...BIGLIETTO_BASE, ...g };
   return (
     <article className={`bg-pass${usato ? ' usato' : ''}${nEvento || coloreEv ? ' con-colore' : ''}`}
@@ -25,6 +25,7 @@ export default function Biglietto({ g = {}, nEvento, coloreEv, evento, spettacol
       <div className="bg-pass-qr" aria-label={`QR del biglietto ${codice}`} dangerouslySetInnerHTML={{ __html: qrSvg(url || codice || '-') }} />
       <div className="bg-pass-chi">
         <strong className="bg-pass-nome">{nome}</strong>
+        {tariffa && <span className="bg-pass-tariffa">{tariffa === 'Incluso' ? 'Biglietto incluso' : tariffa}</span>}
         {allievo && <span>per {allievo}</span>}
         {extra && <span className="bg-pass-extra">{extra}</span>}
         <span className="bg-pass-num">Biglietto {numero} di {di}</span>

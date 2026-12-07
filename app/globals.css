@@ -5600,3 +5600,10 @@ body:has(.sportello) .bottone-rapide { display: none; }
 .bt-sp-ingresso { align-items: flex-start; background: #fff6e5; border-radius: 8px; padding: .5rem .6rem; }
 .sc-da-pagare { display: block; margin: .5rem auto; padding: .5rem .9rem; border-radius: 10px; background: #ffd400; color: #111; font-size: 1.5rem; font-weight: 900; letter-spacing: .02em; }
 .sc-da-pagare small { display: block; font-size: .8rem; font-weight: 600; }
+
+/* 245 — tariffe dei biglietti (intero, ridotto…) */
+.bg-tariffa { min-width: 9rem; }
+.bg-tariffa-incluso { font-size: .85rem; color: #1e7a3c; font-weight: 600; white-space: nowrap; }
+.bg-persona .bg-tariffa, .bg-persona .bg-tariffa-incluso { grid-column: 2 / -1; }
+.bg-pass-tariffa { display: inline-block; margin: .2rem auto; padding: .1rem .6rem; border-radius: 999px; border: 1px solid currentColor; font-size: .85rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.sc-tariffa { display: block; margin: .3rem auto; padding: .2rem .8rem; border-radius: 999px; background: #fff; color: #111; font-weight: 800; font-size: 1.2rem; text-transform: uppercase; }

@@ -142,9 +142,13 @@ function Spettacolo({ s, nPren, nAllievi = 0, aperto = false, altri = [], onSalv
     liberi_dal: s.liberi_dal || '', capienza: s.capienza == null ? '' : String(s.capienza), max_per_prenotazione: String(s.max_per_prenotazione),
     contributo: euroTesto(s.contributo_cent), contributo_per_posto: s.contributo_per_posto, offerta_libera: s.offerta_libera,
     pagamento: s.paga_evento ? 'evento' : s.paga_ingresso ? 'ingresso' : 'online', chiuso: s.chiuso,
+    biglietti_extra: !!s.biglietti_extra, extra_max: s.extra_max == null ? '' : String(s.extra_max),
   });
   const [extra, setExtra] = useState((s.extra || []).map((o) => ({ ...o, prezzo: euroTesto(o.prezzo_cent), entro: o.entro || '', descrizione: o.descrizione || '' })));
   const setOpz = (k, campo) => (e) => setExtra((v) => v.map((o, i) => (i === k ? { ...o, [campo]: e.target.value } : o)));
+  // tariffe dei biglietti a pagamento (query 196): intero, ridotto…
+  const [tariffe, setTariffe] = useState((s.tariffe || []).map((t) => ({ ...t, prezzo: euroTesto(t.prezzo_cent), nota: t.nota || '' })));
+  const setTar = (k, campo) => (e) => setTariffe((v) => v.map((t, i) => (i === k ? { ...t, [campo]: e.target.value } : t)));
   const [esito, setEsito] = useState('');
   const set = (k) => (e) => setV((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
   async function salva() {
@@ -158,8 +162,10 @@ function Spettacolo({ s, nPren, nAllievi = 0, aperto = false, altri = [], onSalv
       extra: extra.filter((o) => o.nome.trim()).map((o) => ({ id: o.id || idOpzione(o.nome), nome: o.nome.trim(), descrizione: o.descrizione.trim(),
         prezzo_cent: centDa(o.prezzo) || 0, entro: o.entro || null })),
       paga_ingresso: v.pagamento === 'ingresso', paga_evento: v.pagamento === 'evento', chiuso: v.chiuso,
+      biglietti_extra: !!v.biglietti_extra, extra_max: v.extra_max === '' ? null : Math.max(0, Number(v.extra_max) || 0),
+      tariffe: tariffe.filter((t) => t.nome.trim()).map((t) => ({ id: t.id || idOpzione(t.nome), nome: t.nome.trim(), prezzo_cent: centDa(t.prezzo) || 0, nota: t.nota.trim() || null })),
     }).eq('id', s.id);
-    setEsito(error ? (/paga_evento/.test(error.message) ? 'Manca la query 193 su Supabase.' : /paga_ingresso/.test(error.message) ? 'Manca la query 192 su Supabase.' : `Non salvato: ${error.message}`) : 'Salvato ✓');
+    setEsito(error ? (/biglietti_extra|tariffe|extra_max/.test(error.message) ? 'Manca la query 196 su Supabase.' : /paga_evento/.test(error.message) ? 'Manca la query 193 su Supabase.' : /paga_ingresso/.test(error.message) ? 'Manca la query 192 su Supabase.' : `Non salvato: ${error.message}`) : 'Salvato ✓');
     if (!error) onSalvato();
   }
   async function elimina() {
@@ -216,8 +222,28 @@ function Spettacolo({ s, nPren, nAllievi = 0, aperto = false, altri = [], onSalv
             <label className="spunta c6 bt-sp-spunta"><input type="checkbox" checked={v.chiedi_nascita} onChange={set('chiedi_nascita')} /><span>conferma con la data di nascita</span></label>
             <label className="spunta c6 bt-sp-spunta"><input type="checkbox" checked={v.capienza_con_allievi} onChange={set('capienza_con_allievi')} />
               <span>gli allievi{nAllievi ? ` (${nAllievi})` : ''} occupano posti della capienza</span></label>
+            <label className="spunta c8 bt-sp-spunta"><input type="checkbox" checked={v.biglietti_extra} onChange={set('biglietti_extra')} />
+              <span>Oltre ai {v.posti_per_allievo || 2} posti inclusi (gratuiti) si possono prendere <strong>altri biglietti a pagamento</strong>, con le tariffe qui sotto</span></label>
+            {v.biglietti_extra && <div className="campo c4"><label>Al massimo in più per allievo</label>
+              <input inputMode="numeric" value={v.extra_max} onChange={set('extra_max')} placeholder="senza limite" /></div>}
           </>
         )}
+
+        {(v.biglietti_extra && v.con_allievi) || !v.con_allievi ? (
+          <>
+            <div className="bt-sp-sezione c12">Tariffe dei biglietti <span className="piccolo muto">({v.con_allievi ? 'per i biglietti oltre quelli inclusi' : 'se ne metti, ogni biglietto si paga con la sua tariffa; vuoto = biglietti senza prezzo'}; es. Intero, Ridotto fino a 12 anni)</span></div>
+            {tariffe.map((t, k) => (
+              <div key={k} className="bt-extra-riga c12">
+                <input aria-label="Nome della tariffa" value={t.nome} onChange={setTar(k, 'nome')} placeholder="Nome (es. Intero, Ridotto)" />
+                <input aria-label="Prezzo in euro" inputMode="decimal" value={t.prezzo} onChange={setTar(k, 'prezzo')} placeholder="€" style={{ maxWidth: '6rem' }} />
+                <input aria-label="Nota" value={t.nota} onChange={setTar(k, 'nota')} placeholder="Nota (es. fino a 12 anni)" />
+                <button type="button" className="link-btn piccolo pericolo" onClick={() => setTariffe((x) => x.filter((_, i) => i !== k))}>togli</button>
+              </div>
+            ))}
+            <button type="button" className="link-btn piccolo c12" onClick={() => setTariffe((x) => [...x, { nome: x.length ? 'Ridotto' : 'Intero', prezzo: '', nota: '' }])}>+ aggiungi una tariffa</button>
+            {v.con_allievi && v.biglietti_extra && !tariffe.some((t) => t.nome.trim()) && <p className="piccolo rosso c12">Metti almeno una tariffa (es. Intero), altrimenti i biglietti in più risultano a 0 €.</p>}
+          </>
+        ) : null}
 
         <div className="bt-sp-sezione c12">Opzioni extra <span className="piccolo muto">(pizza, bibite…: chi le lascia a 0 deve confermarlo)</span></div>
         {extra.map((o, k) => (
@@ -542,6 +568,18 @@ function Allievi({ b, spettacoli, allievi, prenotati, onFatto }) {
 
 // ---------------------------------------------------------------- una prenotazione
 // modifica di una prenotazione dalla segreteria (query 176): dati e nomi sempre; persone ed extra finché non è pagata
+// scelta della tariffa di una persona (segreteria): i posti inclusi li calcola il database al salvataggio
+const conTariffe = (s) => !!s && (s.tariffe || []).length > 0 && ((s.con_allievi && s.biglietti_extra) || !s.con_allievi);
+function SceltaTariffa({ s, valore, onChange, incluso }) {
+  if (!conTariffe(s)) return null;
+  if (incluso) return <span className="piccolo muto">incluso</span>;
+  return (
+    <select aria-label="Tariffa" value={valore || s.tariffe[0].id} onChange={(e) => onChange(e.target.value)}>
+      {s.tariffe.map((t) => <option key={t.id} value={t.id}>{t.nome} · {euro(t.prezzo_cent || 0)}</option>)}
+    </select>
+  );
+}
+
 function ModificaPrenotazione({ p, s, onFatto, onChiudi }) {
   const aperta = p.stato === 'da_pagare';
   const [v, setV] = useState({ nome: p.nome, cognome: p.cognome, email: p.email, telefono: p.telefono || '' });
@@ -556,7 +594,7 @@ function ModificaPrenotazione({ p, s, onFatto, onChiudi }) {
   async function salva() {
     setInvio(true); setErrore('');
     const { error } = await supabaseBrowser().rpc('biglietteria_modifica', { p_prenotazione: p.id, p: {
-      ...v, partecipanti: persone, extra: opzioni.map((o) => ({ id: o.id, quantita: extra[o.id] || 0 })) } });
+      ...v, partecipanti: persone.map((x) => ({ nome: x.nome, cognome: x.cognome, ...(x.tariffa ? { tariffa: x.tariffa } : {}) })), extra: opzioni.map((o) => ({ id: o.id, quantita: extra[o.id] || 0 })) } });
     setInvio(false);
     if (error) { setErrore(erroreBiglietteria(error.message) || (error.message?.includes('biglietteria_modifica') ? 'Manca la query 176 in Supabase.' : `Non salvato: ${error.message}`)); return; }
     onFatto(totale !== p.totale_cent && aperta ? 'Salvata ✓ Nuovo importo: mandato di nuovo il promemoria di pagamento' : 'Salvata ✓');
@@ -575,9 +613,12 @@ function ModificaPrenotazione({ p, s, onFatto, onChiudi }) {
           <span className="bg-num">{k + 1}</span>
           <input aria-label={`Nome persona ${k + 1}`} value={x.nome} onChange={setP(k, 'nome')} placeholder="Nome" />
           <input aria-label={`Cognome persona ${k + 1}`} value={x.cognome} onChange={setP(k, 'cognome')} placeholder="Cognome" />
+          {aperta ? <SceltaTariffa s={s} valore={x.tariffa} onChange={(t) => setPersone((y) => y.map((z, i) => (i === k ? { ...z, tariffa: t } : z)))} />
+            : (x.incluso ? <span className="piccolo muto">incluso</span> : x.tariffa_nome ? <span className="piccolo muto">{x.tariffa_nome}</span> : null)}
           {persone.length > 1 && <button type="button" className="link-btn piccolo pericolo" onClick={() => setPersone((y) => y.filter((_, i) => i !== k))}>togli</button>}
         </div>
       ))}
+      {aperta && conTariffe(s) && <p className="piccolo muto">I posti ancora inclusi per l&apos;allievo/a restano gratuiti (i primi della lista): gli altri si pagano con la tariffa scelta. L&apos;importo esatto si calcola al salvataggio.</p>}
       {aperta ? <button type="button" className="link-btn piccolo" onClick={() => setPersone((y) => [...y, { nome: '', cognome: '' }])}>+ aggiungi una persona</button>
         : <p className="piccolo muto">È già confermata: si possono correggere i nomi e togliere chi disdice (il suo biglietto non vale più e il posto torna libero;
           l&apos;incasso non cambia: se va restituito qualcosa fallo a parte). Per aggiungere persone fai una nuova prenotazione. Per toglierle tutte usa «Annulla».</p>}
@@ -622,7 +663,7 @@ function Riga({ p, s, ordine = [], perId = {}, onFatto }) {
       <div className="piccolo">
         {s ? `${oraSpettacolo(s.inizio)} ${s.titolo}` : ''} · {p.posti} {p.posti === 1 ? 'posto' : 'posti'}{p.pizze ? ` · ${testoExtra(p.extra, p.pizze)}` : ''}
         {p.allievo_nome ? ` · per ${p.allievo_nome}` : ''} · <strong>{p.totale_cent ? euro(p.totale_cent) : 'gratis'}</strong>
-        {(p.partecipanti || []).length > 0 && <span className="muto"> · {(p.partecipanti || []).map((x) => `${x.nome} ${x.cognome}`).join(', ')}</span>}
+        {(p.partecipanti || []).length > 0 && <span className="muto"> · {(p.partecipanti || []).map((x) => `${x.nome} ${x.cognome}${x.incluso ? ' (incluso)' : x.tariffa_nome ? ` (${x.tariffa_nome})` : ''}`).join(', ')}</span>}
         {ordine.length > 1 && (
           <span className="bt-ordine"> · ordine di {ordine.length} eventi ({ordine.filter((x) => x.id !== p.id).map((x) => perId[x.spettacolo_id]?.titolo || 'altro').join(', ')}),
             totale {euro(ordine.reduce((n, x) => n + (x.stato !== 'annullata' ? x.totale_cent : 0), 0))}, codice {ordine.find((x) => x.id === (p.gruppo_id || p.id))?.codice || p.codice}</span>
@@ -980,10 +1021,12 @@ function AggiungiIscritti({ spettacoli, allievi, onChiudi, onFatto }) {
           <span className="bg-num">{k + 1}</span>
           <input aria-label={`Nome persona ${k + 1}`} value={x.nome} onChange={setP(k, 'nome')} placeholder="Nome" />
           <input aria-label={`Cognome persona ${k + 1}`} value={x.cognome} onChange={setP(k, 'cognome')} placeholder="Cognome" />
+          <SceltaTariffa s={s} valore={x.tariffa} onChange={(t) => setPersone((y) => y.map((z, j) => (j === k ? { ...z, tariffa: t } : z)))} />
           {persone.length > 1 && <button type="button" className="link-btn piccolo pericolo" onClick={() => setPersone((y) => y.filter((_, i) => i !== k))}>togli</button>}
         </div>
       ))}
       <button type="button" className="link-btn piccolo" onClick={() => setPersone((y) => [...y, { nome: '', cognome: '' }])}>+ aggiungi una persona</button>
+      {conTariffe(s) && <p className="piccolo muto">Biglietti con tariffa: i posti ancora inclusi per l&apos;allievo/a sono gratuiti (i primi della lista), gli altri si pagano con la tariffa scelta; l&apos;importo esatto lo calcola il gestionale.</p>}
       <div className="bt-campi">
         <div className="campo"><label>Prenotato da: nome <span className="muto">(vuoto = la 1ª persona)</span></label><input value={chi.nome} onChange={(e) => setChi({ ...chi, nome: e.target.value })} /></div>
         <div className="campo"><label>Cognome</label><input value={chi.cognome} onChange={(e) => setChi({ ...chi, cognome: e.target.value })} /></div>

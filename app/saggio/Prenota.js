@@ -34,7 +34,7 @@ const prezzoSpettacolo = (s) => {
 // fasi di un evento con allievi: prima posti riservati (N per allievo), dal giorno «liberi_dal» aperti a tutti
 const giornoPrima = (d) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() - 1); return x.toLocaleDateString('it-IT', { day: 'numeric', month: 'numeric', timeZone: 'UTC' }); };
 function testoFase(s) {
-  if (s.fase === 'riservata') return { tipo: 'riservata', testo: `Posti riservati: ogni allievo/a ha ${s.posti_per_allievo} posti per il suo pubblico${s.liberi_dal ? ` fino al ${giornoPrima(s.liberi_dal)}. Dal ${dataBreve(s.liberi_dal)} i posti rimasti si aprono a tutti` : ''}.` };
+  if (s.fase === 'riservata') return { tipo: 'riservata', testo: `Posti riservati: ogni allievo/a ha ${s.posti_per_allievo} posti${s.biglietti_extra ? ' inclusi (gratuiti)' : ''} per il suo pubblico${s.liberi_dal ? ` fino al ${giornoPrima(s.liberi_dal)}. Dal ${dataBreve(s.liberi_dal)} i posti rimasti si aprono a tutti` : ''}.${s.biglietti_extra ? ` Oltre ai posti inclusi puoi prendere altri biglietti a pagamento${s.extra_max ? ` (fino a ${s.extra_max} in più)` : ''}.` : ''}` };
   if (s.fase === 'libera') return { tipo: 'libera', testo: `Posti aperti a tutti fino a esaurimento, senza posti riservati${s.liberi_dal ? ` (i posti riservati agli allievi si sono chiusi il ${giornoPrima(s.liberi_dal)})` : ''}.` };
   return null;
 }
@@ -114,7 +114,8 @@ function SceltaEvento({ s, visibile, dati, onChange, onTogli, onModifica }) {
 
   const maxPosti = useMemo(() => {
     let m = s.max_per_prenotazione || 10;
-    if (s.limite_allievo) m = Math.min(m, allievo?.rimasti ?? 0);
+    // con i biglietti in più a pagamento si va oltre i posti inclusi (fino a extra_max, o senza limite)
+    if (s.limite_allievo) m = Math.min(m, (allievo?.rimasti ?? 0) + (s.biglietti_extra && allievo ? (allievo.extra_ammessi ?? s.extra_max ?? 1000) : 0));
     if (s.posti_liberi != null) m = Math.min(m, s.posti_liberi);
     return m;
   }, [s, allievo]);
@@ -124,13 +125,17 @@ function SceltaEvento({ s, visibile, dati, onChange, onTogli, onModifica }) {
 
   const offertaCent = altra !== '' ? Math.max(0, Math.round(Number(altra.replace(',', '.')) * 100) || 0) : offerta;
   const senzaContributo = !!allievo?.contributo_gia;
-  const totale = totaleBiglietti(s, { posti, extra, offerta: offertaCent, senzaContributo });
+  // quanti di questi posti sono ancora inclusi (gratuiti) per l'allievo: i primi della lista; gli altri si pagano con la tariffa
+  const conTariffe = (s.tariffe || []).length > 0;
+  const gratis = conTariffe && s.con_allievi && allievo ? Math.max(allievo.rimasti ?? 0, 0) : 0;
+  const bigliettiCent = conTariffe ? persone.reduce((n, x, k) => n + (k < gratis ? 0 : prezzoTariffa(s, x.tariffa)), 0) : 0;
+  const totale = totaleBiglietti(s, { posti, extra, offerta: offertaCent, senzaContributo }) + bigliettiCent;
   const scelteExtra = opzioni.map((o) => ({ id: o.id, nome: o.nome, quantita: extra[o.id] || 0, prezzo_cent: o.prezzo_cent }));
   const zeroDaConfermare = opzioni.filter((o) => !(extra[o.id] > 0) && !zeroOk[o.id]);
   const pizze = scelteExtra.reduce((n, o) => n + o.quantita, 0);
   const ripetuto = persone.find((x, k) => normale(x) && persone.findIndex((y) => normale(y) === normale(x)) !== k);
   const mancaBlocco = {
-    allievo: s.limite_allievo && allievo && allievo.rimasti < 1 ? `Attenzione: tutti i posti disponibili per ${allievo.nome} sono già stati usati.`
+    allievo: s.limite_allievo && allievo && allievo.rimasti < 1 && !(s.biglietti_extra && (allievo.extra_ammessi ?? 1) > 0) ? `Attenzione: tutti i posti disponibili per ${allievo.nome} sono già stati usati.`
       : s.limite_allievo && !allievo ? (chiedi ? 'Scegli gruppo e allievo/a e conferma con la data di nascita.' : 'Scegli gruppo e allievo/a.')
       : allievoId && !allievo ? (chiedi ? 'Conferma l\'allievo/a con la data di nascita (o togli la scelta).' : 'Attendi il controllo dell\'allievo/a.') : '',
     posti: maxPosti < 1 ? (s.posti_liberi === 0 ? testoEsaurito(s) : 'Non ci sono più posti disponibili.') : '',
@@ -142,7 +147,7 @@ function SceltaEvento({ s, visibile, dati, onChange, onTogli, onModifica }) {
   function continua() {
     const m = mancaBlocco[blocchi[livello]];
     if (blocchi[livello] === 'extra' && m) setSegnaZero(true);
-    if (blocchi[livello] === 'allievo' && s.limite_allievo && allievo && allievo.rimasti < 1) return; // c'è già l'avviso rosso
+    if (blocchi[livello] === 'allievo' && s.limite_allievo && allievo && allievo.rimasti < 1 && !s.biglietti_extra) return; // c'è già l'avviso rosso
     if (m) { setAvviso(m); return; }
     setAvviso('');
     if (livello < blocchi.length - 1) setLivello(livello + 1); else setChiuso(true);
@@ -154,8 +159,8 @@ function SceltaEvento({ s, visibile, dati, onChange, onTogli, onModifica }) {
   useEffect(() => {
     onChange(s.id, { manca, fatto: chiuso && !manca, totale, posti, pizze, extra: scelteExtra.filter((o) => o.quantita > 0), offerta_cent: s.offerta_libera ? offertaCent : 0,
       allievo_id: allievo?.id || null, nascita: allievo && chiedi ? nascita : null, allievo_nome: allievo?.nome || null,
-      partecipanti: persone, contributo_cent: (s.contributo_cent || 0) * (s.contributo_per_posto ? posti : 1) });
-  }, [manca, chiuso, totale, posti, extra, offertaCent, allievo, nascita, persone]); // eslint-disable-line react-hooks/exhaustive-deps
+      partecipanti: persone.map((x, k) => (conTariffe && k >= gratis ? { ...x, tariffa: x.tariffa || s.tariffe[0].id } : { nome: x.nome, cognome: x.cognome })), contributo_cent: (s.contributo_cent || 0) * (s.contributo_per_posto ? posti : 1) });
+  }, [manca, chiuso, totale, posti, extra, offertaCent, allievo, nascita, persone, gratis]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const primo = dati?.prenotante;
   if (chiuso) {
@@ -259,7 +264,10 @@ function SceltaEvento({ s, visibile, dati, onChange, onTogli, onModifica }) {
               {verifica.errore && <div className="errore" role="alert">{verifica.errore}</div>}
             </div>
           )}
-          {allievo && s.limite_allievo && allievo.rimasti < 1 && (
+          {allievo && s.limite_allievo && allievo.rimasti < 1 && s.biglietti_extra && (
+            <p className="bg-avviso-info">I posti inclusi per {allievo.nome} sono già stati usati: puoi prendere altri biglietti a pagamento ({testoTariffe(s)}).</p>
+          )}
+          {allievo && s.limite_allievo && allievo.rimasti < 1 && !s.biglietti_extra && (
             <div className="bg-avviso-rosso" role="alert">Attenzione: tutti i posti disponibili per <strong>{allievo.nome}</strong> sono già stati usati
               ({allievo.gia_prenotati} su {allievo.posti_allievo ?? s.posti_per_allievo}).{s.liberi_dal ? ` Dal ${dataBreve(s.liberi_dal)} potrai prenotare altri posti, se in sala ne restano.` : ''}</div>
           )}
@@ -277,6 +285,11 @@ function SceltaEvento({ s, visibile, dati, onChange, onTogli, onModifica }) {
 
       {vedi('posti') && <div className="bg-blocco">
         <h3 className="bg-sotto">Quanti siete?</h3>
+        {conTariffe && (
+          <p className="bg-avviso-info bg-tariffe-info">
+            {s.con_allievi && allievo ? <>{gratis > 0 ? <><strong>{gratis === 1 ? 'Il primo posto è incluso' : `I primi ${gratis} posti sono inclusi`}</strong> (gratuiti); </> : null}{gratis > 0 ? 'gli altri biglietti' : 'I biglietti'} costano: </> : 'Biglietti: '}
+            <strong>{testoTariffe(s)}</strong>. La tariffa la scegli per ogni persona, nel passo dei nomi.</p>
+        )}
         <div className="bg-righe">
           <div className="bg-riga"><label htmlFor={`bg-posti-${s.id}`}>Posti</label>
             <Contatore id={`bg-posti-${s.id}`} valore={posti} min={1} max={Math.max(maxPosti, 1)} onChange={setPosti} /></div>
@@ -336,6 +349,10 @@ function SceltaEvento({ s, visibile, dati, onChange, onTogli, onModifica }) {
               <span className="bg-num">{k + 1}</span>
               <input className="bg-input" aria-label={`${s.titolo}: nome persona ${k + 1}`} placeholder="Nome" value={x.nome} onChange={setPersona(k, 'nome')} autoComplete="off" />
               <input className="bg-input" aria-label={`${s.titolo}: cognome persona ${k + 1}`} placeholder="Cognome" value={x.cognome} onChange={setPersona(k, 'cognome')} autoComplete="off" />
+              {conTariffe && (k < gratis ? <span className="bg-tariffa-incluso">incluso</span> : (s.tariffe.length > 1 ? (
+                <select className="bg-input bg-tariffa" aria-label={`${s.titolo}: biglietto persona ${k + 1}`} value={x.tariffa || s.tariffe[0].id} onChange={setPersona(k, 'tariffa')}>
+                  {s.tariffe.map((t) => <option key={t.id} value={t.id}>{t.nome} · {euro(t.prezzo_cent || 0)}{t.nota ? ` (${t.nota})` : ''}</option>)}
+                </select>) : <span className="bg-tariffa-incluso">{s.tariffe[0].nome} · {euro(s.tariffe[0].prezzo_cent || 0)}</span>))}
               {k === 0 && !x.nome && !x.cognome && (primo?.nome || primo?.cognome) && (
                 <button type="button" className="link-btn piccolo" onClick={() => setPersone((v) => v.map((y, i) => (i === 0 ? { nome: primo.nome, cognome: primo.cognome } : y)))}>sono io</button>
               )}
@@ -579,6 +596,10 @@ export default function Prenota({ b, carta }) {
   );
 }
 
+// biglietti a pagamento con tariffe (query 196): «Intero 10 € · Ridotto 6 € (fino a 12 anni)»
+const testoTariffe = (s) => (s.tariffe || []).map((t) => `${t.nome} ${euro(t.prezzo_cent || 0)}${t.nota ? ` (${t.nota})` : ''}`).join(' · ');
+const prezzoTariffa = (s, id) => { const l = s.tariffe || []; const t = l.find((x) => x.id === id) || l[0]; return t ? t.prezzo_cent || 0 : 0; };
+
 // «si paga all'ingresso» / «durante l'evento» (query 192–193): null = si paga online
 const dovePaga = (s) => (s?.paga_evento ? 'durante l\'evento' : s?.paga_ingresso ? 'all\'ingresso' : null);
 
@@ -591,7 +612,7 @@ function RigaRiepilogo({ s, r }) {
         {x.fatto ? <span className="piccolo muto"> · {x.posti} {x.posti === 1 ? 'posto' : 'posti'}{x.pizze ? ` · ${testoExtra(x.extra)}` : ''}{x.allievo_nome ? ` · per ${x.allievo_nome}` : ''}</span>
           : <span className="piccolo muto"> · da completare</span>}
         {x.fatto && (x.partecipanti || []).length > 0 && (
-          <span className="bg-riep-persone">{x.partecipanti.map((y) => `${y.nome.trim()} ${y.cognome.trim()}`).join(' · ')}</span>
+          <span className="bg-riep-persone">{x.partecipanti.map((y) => `${y.nome.trim()} ${y.cognome.trim()}${y.tariffa ? ` (${(s.tariffe || []).find((t) => t.id === y.tariffa)?.nome || ''})` : ''}`).join(' · ')}</span>
         )}</span>
       <span>{x.fatto ? (x.totale ? <>{euro(x.totale)}{dovePaga(s) && <small className="bg-riep-ingresso"> {dovePaga(s)}</small>}</> : 'gratis') : '—'}</span>
     </div>

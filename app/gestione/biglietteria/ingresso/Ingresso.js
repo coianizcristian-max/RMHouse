@@ -188,6 +188,7 @@ export default function Ingresso({ codice, biglietteriaId, titolo, spettacoli })
           <span className="sc-sottot">Biglietto dell&apos;evento <strong>«{esito.spettacolo}»</strong>{esito.inizio ? ` delle ${oraSpettacolo(esito.inizio)}` : ''}</span>
           {sp && <span className="sc-sottot">Stai controllando «{sp.titolo}»</span>}
           {esito.nome && <span className="sc-nome">{esito.nome}</span>}
+          {esito.tariffa && esito.tariffa !== 'Incluso' && <span className="sc-tariffa">{esito.tariffa}</span>}
           {esito.allievo && <span>per {esito.allievo}</span>}
           <strong className="sc-domanda">Lo accetti lo stesso?</strong>
           <div className="sc-scelta">
