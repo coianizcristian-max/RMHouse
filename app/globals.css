@@ -5589,7 +5589,7 @@ body:has(.sportello) .bottone-rapide { display: none; }
 @media (max-width: 640px) {
   .bt-allievi li { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
   .bt-allievi li > .bt-posti-allievo { grid-row: 2; grid-column: 1 / -1; }
-  .bt-allievi li > .link-btn { grid-row: 1; grid-column: 2; }
+  .bt-allievi li > .bt-azioni-allievo { grid-row: 1; grid-column: 2; }
 }
 
 /* 241 — si paga il giorno dell'evento */
@@ -5646,3 +5646,8 @@ body:has(.sportello) .bottone-rapide { display: none; }
 .bt-elenco-barra { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; margin: .3rem 0; }
 .bt-elenco-barra .bt-cerca { margin: 0; }
 .bt-allievi li.bt-gruppo-testa { display: block; font-weight: 700; font-size: .85rem; text-transform: uppercase; letter-spacing: .03em; background: var(--grigio-tenue, #f4f4f4); padding: .35rem .5rem; }
+
+/* 251 — modifica allievo */
+.bt-azioni-allievo { display: inline-flex; gap: .3rem; white-space: nowrap; }
+.bt-allievi li.bt-modifica-allievo { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .4rem .7rem; align-items: end; background: #fafafa; padding: .6rem; }
+.bt-allievi li.bt-modifica-allievo .azioni { grid-column: 1 / -1; align-items: center; }

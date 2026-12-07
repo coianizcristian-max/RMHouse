@@ -398,6 +398,70 @@ function PostiAllievo({ a, base, usati, onFatto }) {
   );
 }
 
+// stampa / esporta l'elenco allievi di un evento, così com'è filtrato e ordinato a schermo
+const SCAPPA = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function stampaAllievi(s, elenco, base, filtro, ordina) {
+  const righe = [...elenco];
+  const perGruppo = ordina === 'gruppo';
+  const blocchi = perGruppo
+    ? [...new Set(righe.flatMap((a) => (a.gruppo || 'Altri').split(' | ')))].sort((x, y) => x.localeCompare(y, 'it')).map((g) => [g, righe.filter((a) => (a.gruppo || 'Altri').split(' | ').includes(g)).sort((x, y) => x.cognome.localeCompare(y.cognome, 'it') || x.nome.localeCompare(y.nome, 'it'))])
+    : [['', righe]];
+  const tabella = (lista) => `<table><thead><tr><th>#</th><th>${ordina === 'nome' ? 'Nome Cognome' : 'Cognome Nome'}</th><th>Gruppo</th><th>Posti</th><th>Data di nascita</th></tr></thead><tbody>${
+    lista.map((a, i) => `<tr><td>${i + 1}</td><td>${SCAPPA(ordina === 'nome' ? `${a.nome} ${a.cognome}` : `${a.cognome} ${a.nome}`)}</td><td>${SCAPPA((a.gruppo || '').replaceAll(' | ', ', '))}</td><td class="n">${a.posti ?? base}</td><td>${a.data_nascita ? SCAPPA(new Date(a.data_nascita).toLocaleDateString('it-IT')) : ''}</td></tr>`).join('')}</tbody></table>`;
+  const titoloFiltro = filtro === 'zero' ? ' · senza posti' : filtro === 'piu' ? ` · con più di ${base} posti` : filtro === 'meno' ? ` · con meno di ${base} posti` : '';
+  const w = window.open('', '_blank');
+  if (!w) { alert('Il browser ha bloccato la finestra di stampa: consenti i popup per questo sito.'); return; }
+  w.document.write(`<!doctype html><html lang="it"><head><meta charset="utf-8"><title>Allievi · ${SCAPPA(s.titolo)}</title><style>
+    body{font:12px/1.35 system-ui,sans-serif;margin:16px;color:#111} h1{font-size:16px;margin:0 0 4px} p{margin:0 0 10px;color:#555}
+    h2{font-size:13px;margin:14px 0 4px;text-transform:uppercase} table{border-collapse:collapse;width:100%;margin-bottom:8px}
+    th,td{border:1px solid #bbb;padding:3px 6px;text-align:left} th{background:#eee} td.n{text-align:center;font-weight:700} tr{break-inside:avoid}
+  </style></head><body><h1>${SCAPPA(s.titolo)}</h1><p>Elenco allievi${titoloFiltro} · ${righe.length} allievi · posti in totale ${righe.reduce((n, a) => n + (a.posti ?? base), 0)}</p>${
+    blocchi.map(([g, l]) => `${g ? `<h2>${SCAPPA(g)} (${l.length})</h2>` : ''}${tabella(l)}`).join('')}<script>window.onload=()=>{window.print()}</script></body></html>`);
+  w.document.close();
+}
+function esportaAllievi(s, elenco, base) {
+  const c = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const righe = [['Cognome', 'Nome', 'Gruppo', 'Posti', 'Data di nascita'],
+    ...elenco.map((a) => [a.cognome, a.nome, (a.gruppo || '').replaceAll(' | ', ', '), a.posti ?? base, a.data_nascita || ''])];
+  const blob = new Blob([String.fromCharCode(0xFEFF) + righe.map((r) => r.map(c).join(';')).join('\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `allievi-${(s.titolo || 'evento').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)}.csv`; a.click(); URL.revokeObjectURL(a.href);
+}
+
+// correggere i dati di un allievo: nome, cognome, gruppi, data di nascita (le sue prenotazioni prendono il nome nuovo)
+function ModificaAllievo({ a, onChiudi, onFatto }) {
+  const [v, setV] = useState({ nome: a.nome || '', cognome: a.cognome || '', gruppi: (a.gruppo || '').split(' | ').filter(Boolean).join(', '), nascita: a.data_nascita || '' });
+  const [esito, setEsito] = useState('');
+  const [invio, setInvio] = useState(false);
+  const set = (k) => (e) => setV((x) => ({ ...x, [k]: e.target.value }));
+  async function salva() {
+    const nome = v.nome.trim(), cognome = v.cognome.trim();
+    if (!nome || !cognome) { setEsito('Scrivi nome e cognome.'); return; }
+    const gruppo = v.gruppi.split(/[,;·|]/).map((g) => g.trim()).filter(Boolean).filter((g, i, l) => l.indexOf(g) === i).join(' | ') || null;
+    setInvio(true); setEsito('');
+    const db = supabaseBrowser();
+    const { error } = await db.from('biglietteria_allievi').update({ nome, cognome, gruppo, data_nascita: v.nascita || null }).eq('id', a.id);
+    if (!error && (nome !== a.nome || cognome !== a.cognome)) {
+      await db.from('biglietteria_prenotazioni').update({ allievo_nome: `${nome} ${cognome}` }).eq('allievo_id', a.id);
+    }
+    setInvio(false);
+    if (error) { setEsito(`Non salvato: ${error.message}`); return; }
+    onFatto(); onChiudi();
+  }
+  return (
+    <li className="bt-modifica-allievo">
+      <div className="campo"><label htmlFor={`ma-n-${a.id}`}>Nome</label><input id={`ma-n-${a.id}`} value={v.nome} onChange={set('nome')} autoFocus /></div>
+      <div className="campo"><label htmlFor={`ma-c-${a.id}`}>Cognome</label><input id={`ma-c-${a.id}`} value={v.cognome} onChange={set('cognome')} /></div>
+      <div className="campo"><label htmlFor={`ma-g-${a.id}`}>Gruppi (separati da virgola)</label><input id={`ma-g-${a.id}`} value={v.gruppi} onChange={set('gruppi')} /></div>
+      <div className="campo"><label htmlFor={`ma-d-${a.id}`}>Data di nascita</label><input id={`ma-d-${a.id}`} type="date" value={v.nascita} onChange={set('nascita')} /></div>
+      <div className="azioni">
+        <button type="button" className="btn btn-primario btn-piccolo" disabled={invio} onClick={salva}>{invio ? 'Salvo…' : 'Salva'}</button>
+        <button type="button" className="link-btn piccolo" onClick={onChiudi}>annulla</button>
+        {esito && <span className="piccolo rosso">{esito}</span>}
+      </div>
+    </li>
+  );
+}
+
 // «+ Aggiungi allievo» dentro un evento: una persona nuova a mano, senza ricaricare il file
 function NuovoAllievo({ s, gruppi, onFatto }) {
   const [aperto, setAperto] = useState(false);
@@ -448,6 +512,7 @@ function Allievi({ b, spettacoli, allievi, prenotati, onFatto }) {
   const [cerca, setCerca] = useState('');
   const [filtroPosti, setFiltroPosti] = useState({});   // evento → '' | 'zero' | 'piu' | 'meno'
   const [ordina, setOrdina] = useState('cognome');        // cognome · nome · gruppo · posti
+  const [modifico, setModifico] = useState(null);          // `${gruppo}-${id}` della riga aperta in modifica
   const conAllieviSp = spettacoli.filter((x) => x.con_allievi);
   const [spScelto, setSpScelto] = useState(conAllieviSp.length === 1 ? conAllieviSp[0].id : '');
   const [ordineNomi, setOrdineNomi] = useState('');        // '' = indovinato dal file
@@ -595,16 +660,18 @@ function Allievi({ b, spettacoli, allievi, prenotati, onFatto }) {
               <div className="bt-posti-riep">
                 <span className="piccolo">Posti riservati agli allievi: <strong>{postiTot}</strong></span>
                 {zero.length > 0 && <button type="button" className="bt-chip rosso" aria-pressed={fp === 'zero'} onClick={() => scegli('zero')}>{zero.length} senza posti</button>}
-                {piu.length > 0 && <button type="button" className="bt-chip arancio" aria-pressed={fp === 'piu'} onClick={() => scegli('piu')}>{piu.length} con posti in più (+{extraTot})</button>}
-                {meno.length > 0 && <button type="button" className="bt-chip" aria-pressed={fp === 'meno'} onClick={() => scegli('meno')}>{meno.length} con meno posti</button>}
+                {piu.length > 0 && <button type="button" className="bt-chip arancio" aria-pressed={fp === 'piu'} onClick={() => scegli('piu')}>{piu.length} con più di {base} posti (+{extraTot})</button>}
+                {meno.length > 0 && <button type="button" className="bt-chip" aria-pressed={fp === 'meno'} onClick={() => scegli('meno')}>{meno.length} con meno di {base} posti</button>}
                 {fp && <button type="button" className="link-btn piccolo" onClick={() => scegli(fp)}>mostra tutti</button>}
               </div>
             )}
             {di.length > 0 && (
               <details open={!!fp || undefined} key={fp || 'tutti'}>
-                <summary>Elenco{fp ? ` · ${visti.length} ${fp === 'zero' ? 'senza posti' : fp === 'piu' ? 'con posti in più' : 'con meno posti'}` : ''}</summary>
+                <summary>Elenco{fp ? ` · ${visti.length} ${fp === 'zero' ? 'senza posti' : fp === 'piu' ? `con più di ${base} posti` : `con meno di ${base} posti`}` : ''}</summary>
                 <div className="bt-elenco-barra">
                   <input className="bt-cerca" value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="Cerca" aria-label="Cerca allievo" />
+                  <button type="button" className="btn btn-piccolo" onClick={() => stampaAllievi(s, visti, base, fp, ordina)}>Stampa</button>
+                  <button type="button" className="btn btn-piccolo" onClick={() => esportaAllievi(s, visti, base)}>Esporta CSV</button>
                   <label className="piccolo">Ordina per{' '}
                     <select value={ordina} onChange={(e) => setOrdina(e.target.value)}>
                       <option value="cognome">cognome</option>
@@ -622,7 +689,11 @@ function Allievi({ b, spettacoli, allievi, prenotati, onFatto }) {
                     {g && g !== tutte[i - 1]?.g && <li className="bt-gruppo-testa">{g} <span className="muto">({tutte.filter((x) => x.g === g).length})</span></li>}
                     <li><span>{ordina === 'nome' ? `${a.nome} ${a.cognome}` : `${a.cognome} ${a.nome}`}<span className="muto"> · {(a.gruppo || 'Altri').replaceAll(' | ', ' · ')}{a.data_nascita ? ` · ${dataBreve(a.data_nascita)}` : ' · senza data'}</span></span>
                       <PostiAllievo a={a} base={s.posti_per_allievo} usati={prenotati[a.id] || 0} onFatto={onFatto} />
-                      <button type="button" className="link-btn piccolo pericolo" onClick={() => togli(a)} aria-label={`Togli ${a.nome}`}>togli</button></li>
+                      <span className="bt-azioni-allievo">
+                        <button type="button" className="link-btn piccolo" onClick={() => setModifico((x) => (x === `${g || ''}-${a.id}` ? null : `${g || ''}-${a.id}`))} aria-label={`Modifica ${a.nome}`}>modifica</button>
+                        <button type="button" className="link-btn piccolo pericolo" onClick={() => togli(a)} aria-label={`Togli ${a.nome}`}>togli</button>
+                      </span></li>
+                    {modifico === `${g || ''}-${a.id}` && <ModificaAllievo a={a} onChiudi={() => setModifico(null)} onFatto={onFatto} />}
                     </Fragment>
                   ))}
                 </ul>
