@@ -5607,3 +5607,23 @@ body:has(.sportello) .bottone-rapide { display: none; }
 .bg-persona .bg-tariffa, .bg-persona .bg-tariffa-incluso { grid-column: 2 / -1; }
 .bg-pass-tariffa { display: inline-block; margin: .2rem auto; padding: .1rem .6rem; border-radius: 999px; border: 1px solid currentColor; font-size: .85rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .sc-tariffa { display: block; margin: .3rem auto; padding: .2rem .8rem; border-radius: 999px; background: #fff; color: #111; font-weight: 800; font-size: 1.2rem; text-transform: uppercase; }
+
+/* 246 — evento a schede, opzioni con il loro pagamento */
+.bt-sp-schede { display: flex; flex-wrap: wrap; gap: .3rem; padding: .6rem 0 .2rem; border-bottom: 1px solid var(--linea, #e5e5e5); margin-bottom: .6rem; }
+.bt-sp-schede button { border: 1px solid var(--linea, #ddd); background: #fff; border-radius: 999px; padding: .3rem .8rem; font-size: .85rem; cursor: pointer; }
+.bt-sp-schede button[aria-pressed="true"] { background: var(--testo, #1f1f1f); color: #fff; border-color: var(--testo, #1f1f1f); }
+.bt-sp-griglia { row-gap: .5rem; }
+.bt-riga-tariffa { display: grid; grid-template-columns: minmax(0, 1.2fr) 5.5rem minmax(0, 1.6fr) auto; gap: .4rem; align-items: center; }
+.bt-opzione { display: grid; grid-template-columns: minmax(0, 1.5fr) 5rem minmax(0, 1.3fr) 9.5rem auto; gap: .4rem; align-items: center; padding: .5rem 0; border-bottom: 1px dashed var(--linea, #e5e5e5); }
+.bt-opzione-descr { grid-column: 1 / -1; }
+@media (max-width: 700px) {
+  .bt-riga-tariffa { grid-template-columns: minmax(0, 1fr) 5rem auto; }
+  .bt-riga-tariffa input:nth-child(3) { grid-column: 1 / -1; grid-row: 2; }
+  .bt-opzione { grid-template-columns: 5.5rem minmax(0, 1fr) auto; }
+  .bt-opzione > input:first-child { grid-column: 1 / -1; }
+  .bt-opzione > input[inputmode="decimal"] { grid-column: 1; }
+  .bt-opzione > select { grid-column: 2 / -1; }
+  .bt-opzione > input[type="date"] { grid-column: 1 / 3; }
+  .bt-opzione > button { grid-column: 3; }
+}
+.bg-extra-dove { color: #8a5a00; font-style: normal; font-weight: 600; }

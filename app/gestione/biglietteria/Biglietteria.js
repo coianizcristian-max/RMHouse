@@ -150,6 +150,7 @@ function Spettacolo({ s, nPren, nAllievi = 0, aperto = false, altri = [], onSalv
   const [tariffe, setTariffe] = useState((s.tariffe || []).map((t) => ({ ...t, prezzo: euroTesto(t.prezzo_cent), nota: t.nota || '' })));
   const setTar = (k, campo) => (e) => setTariffe((v) => v.map((t, i) => (i === k ? { ...t, [campo]: e.target.value } : t)));
   const [esito, setEsito] = useState('');
+  const [sez, setSez] = useState('base');
   const set = (k) => (e) => setV((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
   async function salva() {
     setEsito('');
@@ -160,7 +161,7 @@ function Spettacolo({ s, nPren, nAllievi = 0, aperto = false, altri = [], onSalv
       capienza: v.capienza === '' ? null : Math.max(0, Number(v.capienza) || 0), max_per_prenotazione: Math.max(1, Number(v.max_per_prenotazione) || 10),
       contributo_cent: centDa(v.contributo) || 0, contributo_per_posto: v.contributo_per_posto, offerta_libera: v.offerta_libera,
       extra: extra.filter((o) => o.nome.trim()).map((o) => ({ id: o.id || idOpzione(o.nome), nome: o.nome.trim(), descrizione: o.descrizione.trim(),
-        prezzo_cent: centDa(o.prezzo) || 0, entro: o.entro || null })),
+        prezzo_cent: centDa(o.prezzo) || 0, entro: o.entro || null, paga: ['online', 'ingresso', 'evento'].includes(o.paga) ? o.paga : 'biglietti' })),
       paga_ingresso: v.pagamento === 'ingresso', paga_evento: v.pagamento === 'evento', chiuso: v.chiuso,
       biglietti_extra: !!v.biglietti_extra, extra_max: v.extra_max === '' ? null : Math.max(0, Number(v.extra_max) || 0),
       tariffe: tariffe.filter((t) => t.nome.trim()).map((t) => ({ id: t.id || idOpzione(t.nome), nome: t.nome.trim(), prezzo_cent: centDa(t.prezzo) || 0, nota: t.nota.trim() || null })),
@@ -178,103 +179,131 @@ function Spettacolo({ s, nPren, nAllievi = 0, aperto = false, altri = [], onSalv
     <details className="pannello bt-spettacolo" open={aperto}>
       <summary className="bt-sp-testa">
         <strong><span className="bt-sp-pallino" style={{ background: v.colore || coloreEvento(s.ordine) }} aria-hidden="true" />{s.ordine} · {v.titolo || 'Evento'}</strong>
-        <span className="piccolo muto">{v.inizio ? quandoSpettacolo(daInput(v.inizio)) : ''}{v.capienza ? ` · ${v.capienza} posti` : ''}{centDa(v.contributo) ? ` · ${v.contributo} €` : ' · gratis'}{v.pagamento === 'ingresso' ? ' · si paga all\'ingresso' : v.pagamento === 'evento' ? ' · si paga durante l\'evento' : ''}{v.con_allievi ? ' · con allievi' : ''}{v.chiuso ? ' · chiuso' : ''}</span>
+        <span className="piccolo muto">{v.inizio ? quandoSpettacolo(daInput(v.inizio)) : ''}{v.capienza ? ` · ${v.capienza} posti` : ''}{centDa(v.contributo) ? ` · ${v.contributo} €` : ' · gratis'}{v.pagamento === 'ingresso' ? ' · all\'ingresso' : v.pagamento === 'evento' ? ' · durante l\'evento' : ''}{v.con_allievi ? ' · con allievi' : ''}{v.chiuso ? ' · chiuso' : ''}</span>
         <span className="bt-sp-apri piccolo">modifica</span>
       </summary>
+      {/* schede: una cosa alla volta (Generale · Biglietti e pagamento · Allievi · Opzioni extra · Pagina e ingresso) */}
+      <nav className="bt-sp-schede" aria-label="Impostazioni dell'evento">
+        {[['base', 'Generale'], ['prezzi', 'Biglietti e pagamento'], ['allievi', v.con_allievi ? 'Allievi ✓' : 'Allievi'],
+          ['extra', `Opzioni extra${extra.filter((o) => o.nome.trim()).length ? ` (${extra.filter((o) => o.nome.trim()).length})` : ''}`], ['pagina', 'Pagina e ingresso']].map(([k, t]) => (
+          <button key={k} type="button" aria-pressed={sez === k} onClick={() => setSez(k)}>{t}</button>
+        ))}
+      </nav>
       <div className="bt-sp-griglia">
-        <div className="campo c6"><label>Titolo</label><input value={v.titolo} onChange={set('titolo')} /></div>
-        <div className="campo c3"><label>Giorno e ora</label><input type="datetime-local" value={v.inizio} onChange={set('inizio')} /></div>
-        <div className="campo c1 bt-sp-colore"><label>Colore</label>
-          <input type="color" value={v.colore || coloreEvento(s.ordine)} onChange={set('colore')} title="colore dell'evento (barra laterale, biglietti)" /></div>
-        <label className="spunta c2 bt-sp-spunta"><input type="checkbox" checked={v.chiuso} onChange={set('chiuso')} /><span>prenotazioni chiuse</span></label>
-
-        <div className="bt-sp-sezione c12">Posti e prezzi</div>
-        <div className="campo c2"><label>Capienza</label><input inputMode="numeric" value={v.capienza} onChange={set('capienza')} placeholder="senza limite" /></div>
-        <div className="campo c2"><label>Max per prenotazione</label><input inputMode="numeric" value={v.max_per_prenotazione} onChange={set('max_per_prenotazione')} /></div>
-        <div className="campo c2"><label>Contributo €</label><input inputMode="decimal" value={v.contributo} onChange={set('contributo')} placeholder="0 = gratis" /></div>
-        <label className="spunta c2 bt-sp-spunta"><input type="checkbox" checked={v.contributo_per_posto} onChange={set('contributo_per_posto')} /><span>a persona</span></label>
-        <div className="campo c12 bt-sp-ingresso"><label>Come si paga</label>
-          <select value={v.pagamento} onChange={set('pagamento')}>
-            <option value="online">Online, prima dell&apos;evento (promemoria, link di pagamento, biglietti dopo la conferma)</option>
-            <option value="ingresso">All&apos;ingresso, il giorno dell&apos;evento (lo incassa la scuola)</option>
-            <option value="evento">Durante l&apos;evento (es. il cibo, pagato direttamente a chi lo fornisce)</option>
-          </select>
-          {v.pagamento !== 'online' && <span className="piccolo">Niente pagamento online: chi prenota riceve subito i biglietti. Contributo, opzioni e offerta restano scritti
-            come «da pagare {v.pagamento === 'evento' ? 'durante l\'evento' : 'all\'ingresso'}»{v.pagamento === 'ingresso' ? ' e li incassi con «Pagato all\'ingresso» (vanno negli Incassi)' : ': la scuola non li incassa e non vanno negli Incassi'}.</span>}</div>
-        <div className="campo c4"><label>Raccolta fondi</label>
-          <select value={v.offerta_libera ? 'importi' : 'frase'} onChange={(e) => setV((x) => ({ ...x, offerta_libera: e.target.value === 'importi' }))}>
-            <option value="importi">Importi (No, 5, 10, 20, altro)</option>
-            <option value="frase">Solo una frase (o niente)</option>
-          </select></div>
-        {!v.offerta_libera && <div className="campo c12"><label>Frase al posto degli importi</label>
-          <input value={v.frase_offerta} onChange={set('frase_offerta')} placeholder="es. Durante la festa potrai contribuire alla raccolta fondi direttamente in sala. Grazie!" /></div>}
-
-        <label className="spunta c12 bt-sp-sezione bt-sp-sezione-spunta"><input type="checkbox" checked={v.con_allievi} onChange={set('con_allievi')} /><span>Il pubblico sceglie l&apos;allievo che viene a vedere</span></label>
-        {v.con_allievi && (
+        {sez === 'base' && (
           <>
-            <div className="campo c2"><label>Posti per allievo</label><input inputMode="numeric" value={v.posti_per_allievo} onChange={set('posti_per_allievo')} /></div>
-            <div className="campo c3"><label>Posti liberi a tutti dal</label><input type="date" value={v.liberi_dal} onChange={set('liberi_dal')} /></div>
-            <div className="campo c7"><label>Come si sceglie l&apos;allievo</label>
-              <select value={v.scelta_allievo} onChange={set('scelta_allievo')}>
-                <option value="gruppo">Prima il gruppo, poi l&apos;allievo</option>
-                <option value="nome">Scrivendo il nome (si filtra mentre scrivi)</option>
-              </select></div>
-            <label className="spunta c6 bt-sp-spunta"><input type="checkbox" checked={v.chiedi_nascita} onChange={set('chiedi_nascita')} /><span>conferma con la data di nascita</span></label>
-            <label className="spunta c6 bt-sp-spunta"><input type="checkbox" checked={v.capienza_con_allievi} onChange={set('capienza_con_allievi')} />
-              <span>gli allievi{nAllievi ? ` (${nAllievi})` : ''} occupano posti della capienza</span></label>
-            <label className="spunta c8 bt-sp-spunta"><input type="checkbox" checked={v.biglietti_extra} onChange={set('biglietti_extra')} />
-              <span>Oltre ai {v.posti_per_allievo || 2} posti inclusi (gratuiti) si possono prendere <strong>altri biglietti a pagamento</strong>, con le tariffe qui sotto</span></label>
-            {v.biglietti_extra && <div className="campo c4"><label>Al massimo in più per allievo</label>
-              <input inputMode="numeric" value={v.extra_max} onChange={set('extra_max')} placeholder="senza limite" /></div>}
+            <div className="campo c6"><label>Titolo</label><input value={v.titolo} onChange={set('titolo')} /></div>
+            <div className="campo c4"><label>Giorno e ora</label><input type="datetime-local" value={v.inizio} onChange={set('inizio')} /></div>
+            <div className="campo c2 bt-sp-colore"><label>Colore</label>
+              <input type="color" value={v.colore || coloreEvento(s.ordine)} onChange={set('colore')} title="colore dell'evento (barra laterale, biglietti)" /></div>
+            <div className="campo c3"><label>Capienza</label><input inputMode="numeric" value={v.capienza} onChange={set('capienza')} placeholder="senza limite" /></div>
+            <div className="campo c3"><label>Max per prenotazione</label><input inputMode="numeric" value={v.max_per_prenotazione} onChange={set('max_per_prenotazione')} /></div>
+            <label className="spunta c6 bt-sp-spunta"><input type="checkbox" checked={v.chiuso} onChange={set('chiuso')} /><span>prenotazioni chiuse</span></label>
           </>
         )}
 
-        {(v.biglietti_extra && v.con_allievi) || !v.con_allievi ? (
+        {sez === 'prezzi' && (
           <>
-            <div className="bt-sp-sezione c12">Tariffe dei biglietti <span className="piccolo muto">({v.con_allievi ? 'per i biglietti oltre quelli inclusi' : 'se ne metti, ogni biglietto si paga con la sua tariffa; vuoto = biglietti senza prezzo'}; es. Intero, Ridotto fino a 12 anni)</span></div>
-            {tariffe.map((t, k) => (
-              <div key={k} className="bt-extra-riga c12">
-                <input aria-label="Nome della tariffa" value={t.nome} onChange={setTar(k, 'nome')} placeholder="Nome (es. Intero, Ridotto)" />
-                <input aria-label="Prezzo in euro" inputMode="decimal" value={t.prezzo} onChange={setTar(k, 'prezzo')} placeholder="€" style={{ maxWidth: '6rem' }} />
-                <input aria-label="Nota" value={t.nota} onChange={setTar(k, 'nota')} placeholder="Nota (es. fino a 12 anni)" />
-                <button type="button" className="link-btn piccolo pericolo" onClick={() => setTariffe((x) => x.filter((_, i) => i !== k))}>togli</button>
+            <div className="campo c3"><label>Contributo €</label><input inputMode="decimal" value={v.contributo} onChange={set('contributo')} placeholder="0 = gratis" /></div>
+            <label className="spunta c3 bt-sp-spunta"><input type="checkbox" checked={v.contributo_per_posto} onChange={set('contributo_per_posto')} /><span>a persona</span></label>
+            <div className="campo c6"><label>I biglietti si pagano</label>
+              <select value={v.pagamento} onChange={set('pagamento')}>
+                <option value="online">Online, prima dell&apos;evento</option>
+                <option value="ingresso">All&apos;ingresso (lo incassa la scuola)</option>
+                <option value="evento">Durante l&apos;evento (a chi lo fornisce)</option>
+              </select></div>
+            <p className="piccolo muto c12">Vale per contributo, tariffe e offerta. Le opzioni extra hanno ognuna il suo modo di pagamento (scheda «Opzioni extra»).
+              Se in una prenotazione non resta niente da pagare online, è confermata subito e i biglietti partono per email.</p>
+
+            {(v.biglietti_extra && v.con_allievi) || !v.con_allievi ? (
+              <>
+                <div className="bt-sp-sezione c12">Tariffe <span className="piccolo muto">({v.con_allievi ? 'per i biglietti oltre quelli inclusi' : 'vuoto = biglietti senza prezzo'})</span></div>
+                {tariffe.map((t, k) => (
+                  <div key={k} className="bt-extra-riga bt-riga-tariffa c12">
+                    <input aria-label="Nome della tariffa" value={t.nome} onChange={setTar(k, 'nome')} placeholder="Intero, Ridotto…" />
+                    <input aria-label="Prezzo in euro" inputMode="decimal" value={t.prezzo} onChange={setTar(k, 'prezzo')} placeholder="€" />
+                    <input aria-label="Nota" value={t.nota} onChange={setTar(k, 'nota')} placeholder="Nota (es. fino a 12 anni)" />
+                    <button type="button" className="link-btn piccolo pericolo" onClick={() => setTariffe((x) => x.filter((_, i) => i !== k))} aria-label="Togli la tariffa">✕</button>
+                  </div>
+                ))}
+                <div className="c12"><button type="button" className="link-btn piccolo" onClick={() => setTariffe((x) => [...x, { nome: x.length ? 'Ridotto' : 'Intero', prezzo: '', nota: '' }])}>+ aggiungi una tariffa</button></div>
+                {v.con_allievi && v.biglietti_extra && !tariffe.some((t) => t.nome.trim()) && <p className="piccolo rosso c12">Metti almeno una tariffa (es. Intero), altrimenti i biglietti in più risultano a 0 €.</p>}
+              </>
+            ) : <p className="piccolo muto c12">Per vendere biglietti oltre a quelli inclusi per ogni allievo, attivali nella scheda «Allievi».</p>}
+
+            <div className="bt-sp-sezione c12">Raccolta fondi</div>
+            <div className="campo c4"><select aria-label="Raccolta fondi" value={v.offerta_libera ? 'importi' : 'frase'} onChange={(e) => setV((x) => ({ ...x, offerta_libera: e.target.value === 'importi' }))}>
+              <option value="importi">Importi (No, 5, 10, 20, altro)</option>
+              <option value="frase">Solo una frase (o niente)</option>
+            </select></div>
+            {!v.offerta_libera && <div className="campo c8"><input aria-label="Frase al posto degli importi" value={v.frase_offerta} onChange={set('frase_offerta')} placeholder="es. Durante la festa potrai contribuire direttamente in sala. Grazie!" /></div>}
+          </>
+        )}
+
+        {sez === 'allievi' && (
+          <>
+            <label className="spunta c12 bt-sp-spunta"><input type="checkbox" checked={v.con_allievi} onChange={set('con_allievi')} /><span><strong>Il pubblico sceglie l&apos;allievo che viene a vedere</strong></span></label>
+            {v.con_allievi ? (
+              <>
+                <div className="campo c3"><label>Posti inclusi per allievo</label><input inputMode="numeric" value={v.posti_per_allievo} onChange={set('posti_per_allievo')} /></div>
+                <div className="campo c3"><label>Posti liberi a tutti dal</label><input type="date" value={v.liberi_dal} onChange={set('liberi_dal')} /></div>
+                <div className="campo c6"><label>Come si sceglie l&apos;allievo</label>
+                  <select value={v.scelta_allievo} onChange={set('scelta_allievo')}>
+                    <option value="gruppo">Prima il gruppo, poi l&apos;allievo</option>
+                    <option value="nome">Scrivendo il nome</option>
+                  </select></div>
+                <label className="spunta c6 bt-sp-spunta"><input type="checkbox" checked={v.chiedi_nascita} onChange={set('chiedi_nascita')} /><span>conferma con la data di nascita</span></label>
+                <label className="spunta c6 bt-sp-spunta"><input type="checkbox" checked={v.capienza_con_allievi} onChange={set('capienza_con_allievi')} />
+                  <span>gli allievi{nAllievi ? ` (${nAllievi})` : ''} occupano posti della capienza</span></label>
+                <label className="spunta c8 bt-sp-spunta"><input type="checkbox" checked={v.biglietti_extra} onChange={set('biglietti_extra')} />
+                  <span>oltre ai posti inclusi (gratuiti) si possono prendere <strong>altri biglietti a pagamento</strong> (tariffe in «Biglietti e pagamento»)</span></label>
+                {v.biglietti_extra && <div className="campo c4"><label>Al massimo in più per allievo</label>
+                  <input inputMode="numeric" value={v.extra_max} onChange={set('extra_max')} placeholder="senza limite" /></div>}
+              </>
+            ) : <p className="piccolo muto c12">Senza allievi chiunque prenota liberamente fino alla capienza.</p>}
+          </>
+        )}
+
+        {sez === 'extra' && (
+          <>
+            <p className="piccolo muto c12">Pizza, bibite… Chi le lascia a 0 deve confermarlo. Ogni opzione può essere pagata in modo diverso dai biglietti.</p>
+            {extra.map((o, k) => (
+              <div key={k} className="bt-opzione c12">
+                <input aria-label="Nome dell'opzione" value={o.nome} onChange={setOpz(k, 'nome')} placeholder="Nome (es. Pizza margherita)" />
+                <input aria-label="Prezzo in euro" inputMode="decimal" value={o.prezzo} onChange={setOpz(k, 'prezzo')} placeholder="€" />
+                <select aria-label="Come si paga" value={o.paga || 'biglietti'} onChange={setOpz(k, 'paga')}>
+                  <option value="biglietti">si paga come i biglietti</option>
+                  <option value="online">online, prima</option>
+                  <option value="ingresso">all&apos;ingresso</option>
+                  <option value="evento">durante l&apos;evento</option>
+                </select>
+                <input aria-label="Ordinabile entro il" type="date" value={o.entro} onChange={setOpz(k, 'entro')} title="ordinabile entro il" />
+                <button type="button" className="link-btn piccolo pericolo" onClick={() => setExtra((x) => x.filter((_, n) => n !== k))} aria-label="Togli l'opzione">✕</button>
+                <input className="bt-opzione-descr" aria-label="Descrizione" value={o.descrizione} onChange={setOpz(k, 'descrizione')} placeholder="Descrizione (es. pizza intera, ritiro al bar dalle 19:30)" />
               </div>
             ))}
-            <button type="button" className="link-btn piccolo c12" onClick={() => setTariffe((x) => [...x, { nome: x.length ? 'Ridotto' : 'Intero', prezzo: '', nota: '' }])}>+ aggiungi una tariffa</button>
-            {v.con_allievi && v.biglietti_extra && !tariffe.some((t) => t.nome.trim()) && <p className="piccolo rosso c12">Metti almeno una tariffa (es. Intero), altrimenti i biglietti in più risultano a 0 €.</p>}
-          </>
-        ) : null}
-
-        <div className="bt-sp-sezione c12">Opzioni extra <span className="piccolo muto">(pizza, bibite…: chi le lascia a 0 deve confermarlo)</span></div>
-        {extra.map((o, k) => (
-          <div key={k} className="bt-extra-riga c12">
-            <input aria-label="Nome dell'opzione" value={o.nome} onChange={setOpz(k, 'nome')} placeholder="Nome (es. Pizza margherita)" />
-            <input aria-label="Prezzo in euro" inputMode="decimal" value={o.prezzo} onChange={setOpz(k, 'prezzo')} placeholder="€" />
-            <input aria-label="Ordinabile entro il" type="date" value={o.entro} onChange={setOpz(k, 'entro')} title="ordinabile entro il" />
-            <input className="bt-extra-descr" aria-label="Descrizione" value={o.descrizione} onChange={setOpz(k, 'descrizione')} placeholder="Descrizione (es. pizza intera, ritiro al bar dalle 19:30)" />
-            <button type="button" className="link-btn piccolo pericolo" onClick={() => setExtra((x) => x.filter((_, n) => n !== k))} aria-label="Togli l'opzione">✕</button>
-          </div>
-        ))}
-        <div className="c12"><button type="button" className="link-btn piccolo" onClick={() => setExtra((x) => [...x, { id: '', nome: '', descrizione: '', prezzo: '', entro: '' }])}>+ aggiungi un&apos;opzione</button></div>
-
-        {altri.length > 0 && (
-          <>
-            <div className="bt-sp-sezione c12">Ingresso <span className="piccolo muto">(scanner dei QR)</span></div>
-            <div className="c12 bt-sp-accetta">
-              <span className="piccolo">I biglietti di questo evento si accettano anche durante l&apos;ingresso di:</span>
-              {altri.map((a) => (
-                <label key={a.id} className="spunta bt-sp-spunta">
-                  <input type="checkbox" checked={(v.accetta_durante || []).includes(a.id)}
-                         onChange={(e) => setV((x) => ({ ...x, accetta_durante: e.target.checked ? [...(x.accetta_durante || []), a.id] : (x.accetta_durante || []).filter((y) => y !== a.id) }))} />
-                  <span><span className="bt-sp-pallino" style={{ background: a.colore || coloreEvento(a.ordine) }} aria-hidden="true" />{oraSpettacolo(a.inizio)} {a.titolo}</span>
-                </label>
-              ))}
-            </div>
+            <div className="c12"><button type="button" className="link-btn piccolo" onClick={() => setExtra((x) => [...x, { id: '', nome: '', descrizione: '', prezzo: '', entro: '', paga: 'biglietti' }])}>+ aggiungi un&apos;opzione</button></div>
           </>
         )}
 
-        <div className="campo c8"><label>Descrizione (si vede nella pagina pubblica)</label><textarea rows={3} value={v.descrizione} onChange={set('descrizione')} /></div>
-        <div className="c4 bt-sp-locandina"><Immagine url={v.locandina_url} cartella="biglietteria" etichetta="Locandina di questo evento" onChange={(url) => setV((x) => ({ ...x, locandina_url: url }))} /></div>
+        {sez === 'pagina' && (
+          <>
+            <div className="campo c8"><label>Descrizione (nella pagina pubblica)</label><textarea rows={3} value={v.descrizione} onChange={set('descrizione')} /></div>
+            <div className="c4 bt-sp-locandina"><Immagine url={v.locandina_url} cartella="biglietteria" etichetta="Locandina di questo evento" onChange={(url) => setV((x) => ({ ...x, locandina_url: url }))} /></div>
+            {altri.length > 0 && (
+              <div className="c12 bt-sp-accetta">
+                <span className="piccolo"><strong>Scanner:</strong> i biglietti di questo evento si accettano anche durante l&apos;ingresso di:</span>
+                {altri.map((a) => (
+                  <label key={a.id} className="spunta bt-sp-spunta">
+                    <input type="checkbox" checked={(v.accetta_durante || []).includes(a.id)}
+                           onChange={(e) => setV((x) => ({ ...x, accetta_durante: e.target.checked ? [...(x.accetta_durante || []), a.id] : (x.accetta_durante || []).filter((y) => y !== a.id) }))} />
+                    <span><span className="bt-sp-pallino" style={{ background: a.colore || coloreEvento(a.ordine) }} aria-hidden="true" />{oraSpettacolo(a.inizio)} {a.titolo}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+          </>
+        )}
       </div>
       <div className="azioni">
         <button type="button" className="btn btn-primario btn-piccolo" onClick={salva}>Salva</button>
@@ -657,7 +686,7 @@ function Riga({ p, s, ordine = [], perId = {}, onFatto }) {
     <li className={`bt-pren ${st}`}>
       <div className="bt-pren-testa">
         <strong>{p.nome} {p.cognome}</strong>
-        <span className={`tag ${st === 'pagata' || st === 'gratis' ? 'tag-ok' : st === 'da_pagare' ? 'tag-attenzione' : 'tag-neutro'}`}>{st === 'gratis' && ['ingresso', 'evento'].includes(p.metodo) && p.totale_cent > 0 ? 'Confermata' : STATI[st]}</span>
+        <span className={`tag ${st === 'pagata' || st === 'gratis' ? 'tag-ok' : st === 'da_pagare' ? 'tag-attenzione' : 'tag-neutro'}`}>{st === 'gratis' && p.totale_cent > 0 ? 'Confermata' : STATI[st]}</span>
         <span className="bt-codice">{p.codice}</span>
       </div>
       <div className="piccolo">
@@ -684,17 +713,17 @@ function Riga({ p, s, ordine = [], perId = {}, onFatto }) {
               {ordine.length > 1 ? `Pagamento arrivato (${euro(ordine.reduce((n, x) => n + (x.stato !== 'annullata' ? x.totale_cent : 0), 0))}): manda tutti i biglietti` : 'Pagamento arrivato: manda i biglietti'}</button>
           </>
         )}
-        {st === 'gratis' && p.metodo === 'evento' && p.totale_cent > 0 && <span className="tag bt-tag-ingresso">da pagare durante l&apos;evento {euro(p.totale_cent)}</span>}
-        {st === 'gratis' && p.metodo === 'ingresso' && p.totale_cent > 0 && (
+        {(st === 'pagata' || st === 'gratis' || st === 'da_pagare') && p.evento_cent > 0 && <span className="tag bt-tag-ingresso">durante l&apos;evento {euro(p.evento_cent)}</span>}
+        {(st === 'pagata' || st === 'gratis') && p.ingresso_cent > 0 && (p.ingresso_incassato_at ? <span className="tag tag-ok">all&apos;ingresso pagato {euro(p.ingresso_cent)}</span> : (
           <>
-            <span className="tag bt-tag-ingresso">da pagare all&apos;ingresso {euro(p.totale_cent)}</span>
+            <span className="tag bt-tag-ingresso">da pagare all&apos;ingresso {euro(p.ingresso_cent)}</span>
             <select value={metodo} onChange={(e) => setMetodo(e.target.value)} aria-label="Come ha pagato">
               {METODI.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
             </select>
             <button type="button" className="btn btn-primario btn-piccolo" disabled={invio}
                     onClick={() => chiama('biglietteria_incassa_ingresso', { p_prenotazione: p.id, p_metodo: metodo }, 'Incassato ✓ (negli Incassi)')}>Pagato all&apos;ingresso</button>
           </>
-        )}
+        ))}
         {(st === 'pagata' || st === 'gratis') && (
           <>
             <a className="btn btn-piccolo" href={`/biglietti/${p.token}`} target="_blank" rel="noopener noreferrer">Biglietti</a>
@@ -1250,7 +1279,7 @@ export default function Biglietteria({ palestraId, tutte, b, spettacoli, allievi
   function esporta() {
     const righe = [['Codice', 'Stato', 'Spettacolo', 'Nome', 'Cognome', 'Email', 'Telefono', 'Allievo', 'Posti', 'Persone', 'Extra', 'Offerta €', 'Totale €', 'Metodo', 'Prenotata', 'Pagata']];
     for (const p of visibili) {
-      righe.push([p.codice, statoDi(p) === 'gratis' && p.metodo === 'ingresso' && p.totale_cent > 0 ? 'Da pagare all\'ingresso' : statoDi(p) === 'gratis' && p.metodo === 'evento' && p.totale_cent > 0 ? 'Da pagare durante l\'evento' : STATI[statoDi(p)], perId[p.spettacolo_id]?.titolo, p.nome, p.cognome, p.email, p.telefono, p.allievo_nome, p.posti,
+      righe.push([p.codice, statoDi(p) === 'gratis' && p.totale_cent > 0 ? 'Confermata' : STATI[statoDi(p)], perId[p.spettacolo_id]?.titolo, p.nome, p.cognome, p.email, p.telefono, p.allievo_nome, p.posti,
         (p.partecipanti || []).map((x) => `${x.nome} ${x.cognome}`).join(', '), testoExtra(p.extra, p.pizze),
         euroTesto(p.offerta_cent), euroTesto(p.totale_cent), p.metodo, dataBreve(p.created_at), p.pagata_at ? dataBreve(p.pagata_at) : '']);
     }

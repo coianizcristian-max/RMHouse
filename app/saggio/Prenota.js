@@ -130,6 +130,13 @@ function SceltaEvento({ s, visibile, dati, onChange, onTogli, onModifica }) {
   const gratis = conTariffe && s.con_allievi && allievo ? Math.max(allievo.rimasti ?? 0, 0) : 0;
   const bigliettiCent = conTariffe ? persone.reduce((n, x, k) => n + (k < gratis ? 0 : prezzoTariffa(s, x.tariffa)), 0) : 0;
   const totale = totaleBiglietti(s, { posti, extra, offerta: offertaCent, senzaContributo }) + bigliettiCent;
+  // le parti del totale: online prima · all'ingresso · durante l'evento (query 197)
+  const parti = useMemo(() => {
+    const v = { online: 0, ingresso: 0, evento: 0 };
+    const ext = opzioni.reduce((n, o) => { v[modoOpzione(s, o)] += (extra[o.id] || 0) * (o.prezzo_cent || 0); return n + (extra[o.id] || 0) * (o.prezzo_cent || 0); }, 0);
+    v[modoBiglietti(s)] += totale - ext;
+    return v;
+  }, [totale, extra, opzioni, s]);
   const scelteExtra = opzioni.map((o) => ({ id: o.id, nome: o.nome, quantita: extra[o.id] || 0, prezzo_cent: o.prezzo_cent }));
   const zeroDaConfermare = opzioni.filter((o) => !(extra[o.id] > 0) && !zeroOk[o.id]);
   const pizze = scelteExtra.reduce((n, o) => n + o.quantita, 0);
@@ -157,10 +164,10 @@ function SceltaEvento({ s, visibile, dati, onChange, onTogli, onModifica }) {
 
   // al genitore: quello che serve per riepilogo e invio
   useEffect(() => {
-    onChange(s.id, { manca, fatto: chiuso && !manca, totale, posti, pizze, extra: scelteExtra.filter((o) => o.quantita > 0), offerta_cent: s.offerta_libera ? offertaCent : 0,
+    onChange(s.id, { manca, fatto: chiuso && !manca, totale, parti, posti, pizze, extra: scelteExtra.filter((o) => o.quantita > 0), offerta_cent: s.offerta_libera ? offertaCent : 0,
       allievo_id: allievo?.id || null, nascita: allievo && chiedi ? nascita : null, allievo_nome: allievo?.nome || null,
       partecipanti: persone.map((x, k) => (conTariffe && k >= gratis ? { ...x, tariffa: x.tariffa || s.tariffe[0].id } : { nome: x.nome, cognome: x.cognome })), contributo_cent: (s.contributo_cent || 0) * (s.contributo_per_posto ? posti : 1) });
-  }, [manca, chiuso, totale, posti, extra, offertaCent, allievo, nascita, persone, gratis]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [manca, chiuso, totale, parti, posti, extra, offertaCent, allievo, nascita, persone, gratis]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const primo = dati?.prenotante;
   if (chiuso) {
@@ -169,7 +176,7 @@ function SceltaEvento({ s, visibile, dati, onChange, onTogli, onModifica }) {
         <div className="bg-evento-titolo"><strong><span className="bg-ok" aria-hidden="true">✓ </span>{s.titolo}</strong><span className="piccolo">{quandoSpettacolo(s.inizio)}</span></div>
         <p className="bg-evento-sintesi">
           {posti} {posti === 1 ? 'posto' : 'posti'}{allievo ? ` · per ${allievo.nome}` : ''}{pizze ? ` · ${testoExtra(scelteExtra)}` : ''}
-          {s.offerta_libera && offertaCent ? ` · offerta ${euro(offertaCent)}` : ''} · <strong>{totale ? `${euro(totale)}${dovePaga(s) ? ` ${dovePaga(s)}` : ''}` : 'gratis'}</strong>
+          {s.offerta_libera && offertaCent ? ` · offerta ${euro(offertaCent)}` : ''} · <strong>{totale ? testoParti(parti) : 'gratis'}</strong>
           <br /><span className="piccolo muto">{persone.map((x) => `${x.nome.trim()} ${x.cognome.trim()}`).join(', ')}</span>
         </p>
         <div className="azioni">
@@ -320,7 +327,7 @@ function SceltaEvento({ s, visibile, dati, onChange, onTogli, onModifica }) {
                 <div key={o.id} className={`bg-extra-voce${q ? ' scelta' : ''}${rosso ? ' da-confermare' : ''}`}>
                   <div className="bg-extra-testo">
                     <strong className="bg-extra-nome">{o.nome}</strong>
-                    <span className="bg-extra-prezzo">{euro(o.prezzo_cent)} l&apos;una</span>
+                    <span className="bg-extra-prezzo">{euro(o.prezzo_cent)} l&apos;una{modoOpzione(s, o) !== 'online' ? <em className="bg-extra-dove"> · si paga {DOVE[modoOpzione(s, o)]}</em> : null}</span>
                     {o.descrizione && <span className="bg-extra-descr">{o.descrizione}</span>}
                     {o.entro && <span className="piccolo muto">si ordina entro il {dataBreve(o.entro)}</span>}
                   </div>
@@ -387,12 +394,12 @@ export default function Prenota({ b, carta }) {
   const tuttiFatti = scelti.length > 0 && scelti.every((x) => righe[x.id]?.fatto);
   const conclusi = scelti.filter((x) => righe[x.id]?.fatto);
   // «si paga il giorno dell'evento» (query 192): quegli importi non si pagano online, si saldano all'ingresso
-  const somma_ = (f) => conclusi.filter(f).reduce((n, x) => n + (righe[x.id]?.totale || 0), 0);
-  const totale = somma_((x) => !dovePaga(x));
-  const totaleIngresso = somma_((x) => x.paga_ingresso && !x.paga_evento);
-  const totaleEvento = somma_((x) => x.paga_evento);
+  const somma_ = (k) => conclusi.reduce((n, x) => n + (righe[x.id]?.parti?.[k] || 0), 0);
+  const totale = somma_('online');
+  const totaleIngresso = somma_('ingresso');
+  const totaleEvento = somma_('evento');
   const sulPosto = totaleIngresso + totaleEvento;
-  const gratuiti = conclusi.filter((x) => !righe[x.id]?.totale || dovePaga(x));
+  const gratuiti = conclusi.filter((x) => !righe[x.id]?.parti?.online);
   const somma = (
     <>
       {(totale > 0 || !sulPosto) && <div className="somma"><strong>{sulPosto ? 'Da pagare ora' : 'Totale'}</strong><strong>{totale ? euro(totale) : 'gratis'}</strong></div>}
@@ -436,7 +443,7 @@ export default function Prenota({ b, carta }) {
     if (d.url) { window.location.href = d.url; return; }
     setInvio(false);
     setFatto({ ...d, email: dati.email.trim(), eventi: scelti.map((x) => ({ spettacolo: x.titolo, inizio: x.inizio, posti: righe[x.id].posti,
-      pizze: righe[x.id].pizze, extra_testo: testoExtra(righe[x.id].extra), allievo: righe[x.id].allievo_nome, totale_cent: righe[x.id].totale, ingresso: dovePaga(x) })) });
+      pizze: righe[x.id].pizze, extra_testo: testoExtra(righe[x.id].extra), allievo: righe[x.id].allievo_nome, totale_cent: righe[x.id].parti?.online || 0, ingresso_cent: righe[x.id].parti?.ingresso || 0, evento_cent: righe[x.id].parti?.evento || 0 })) });
     try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch { /* niente */ }
   }
 
@@ -569,7 +576,7 @@ export default function Prenota({ b, carta }) {
                   {b.scadenza_attiva !== false ? <> Va pagata entro <strong>{scadenza ? quandoScade(scadenza) : `${b.giorni_per_pagare} giorni lavorativi`}</strong>{b.link_pagamento ? ' con il link che trovi nel passo successivo' : ''}:
                     dopo, la prenotazione scade e i posti tornano liberi.{b.paga_in_segreteria ? ' Puoi anche passare in segreteria a saldare entro la stessa data.' : ''}</>
                     : <> Va pagata{b.link_pagamento ? ' con il link che trovi nel passo successivo' : ''}{b.paga_in_segreteria ? ' oppure in segreteria' : ''}.</>}
-                  {gratuiti.length > 0 && <> {gratuiti.length === 1 ? `«${gratuiti[0].titolo}» è confermato subito` : 'Gli eventi gratuiti o da pagare sul posto sono confermati subito'}: i loro biglietti ti arrivano subito per email.</>}
+                  {gratuiti.length > 0 && <> {gratuiti.length === 1 ? `«${gratuiti[0].titolo}» è confermato subito` : 'Gli eventi senza niente da pagare online sono confermati subito'}: i loro biglietti ti arrivano subito per email.</>}
                   {' '}Ti mostriamo subito il <strong>promemoria di pagamento</strong> (importo, causale, link) da scaricare, e te lo mandiamo anche per email.</p>
               ) : <p className="bg-nota">Confermando ti mandiamo subito i biglietti per email.{sulPosto > 0 && <> {fraseSulPosto(totaleIngresso, totaleEvento)}</>}</p>}
               {errore && <div className="errore" role="alert">{errore}</div>}
@@ -602,6 +609,15 @@ const prezzoTariffa = (s, id) => { const l = s.tariffe || []; const t = l.find((
 
 // «si paga all'ingresso» / «durante l'evento» (query 192–193): null = si paga online
 const dovePaga = (s) => (s?.paga_evento ? 'durante l\'evento' : s?.paga_ingresso ? 'all\'ingresso' : null);
+// come si paga una parte (query 197): i biglietti col modo dell'evento, ogni opzione extra col suo (o come i biglietti)
+const modoBiglietti = (s) => (s?.paga_evento ? 'evento' : s?.paga_ingresso ? 'ingresso' : 'online');
+const modoOpzione = (s, o) => (['online', 'ingresso', 'evento'].includes(o?.paga) ? o.paga : modoBiglietti(s));
+const DOVE = { online: '', ingresso: 'all\'ingresso', evento: 'durante l\'evento' };
+function testoParti(pt) {   // «10 € + 16 € durante l'evento»
+  if (!pt) return '';
+  const v = [pt.online ? euro(pt.online) : '', pt.ingresso ? `${euro(pt.ingresso)} all'ingresso` : '', pt.evento ? `${euro(pt.evento)} durante l'evento` : ''].filter(Boolean);
+  return v.join(' + ');
+}
 
 // una riga del riepilogo: l'importo compare solo quando l'evento è completato (persone comprese)
 function RigaRiepilogo({ s, r }) {
@@ -614,7 +630,7 @@ function RigaRiepilogo({ s, r }) {
         {x.fatto && (x.partecipanti || []).length > 0 && (
           <span className="bg-riep-persone">{x.partecipanti.map((y) => `${y.nome.trim()} ${y.cognome.trim()}${y.tariffa ? ` (${(s.tariffe || []).find((t) => t.id === y.tariffa)?.nome || ''})` : ''}`).join(' · ')}</span>
         )}</span>
-      <span>{x.fatto ? (x.totale ? <>{euro(x.totale)}{dovePaga(s) && <small className="bg-riep-ingresso"> {dovePaga(s)}</small>}</> : 'gratis') : '—'}</span>
+      <span>{x.fatto ? (x.totale ? <>{x.parti?.online ? euro(x.parti.online) : ''}{x.parti?.ingresso ? <small className="bg-riep-ingresso">{x.parti.online ? ' + ' : ''}{euro(x.parti.ingresso)} all&apos;ingresso</small> : null}{x.parti?.evento ? <small className="bg-riep-ingresso">{x.parti.online || x.parti.ingresso ? ' + ' : ''}{euro(x.parti.evento)} durante l&apos;evento</small> : null}</> : 'gratis') : '—'}</span>
     </div>
   );
 }

@@ -23,19 +23,10 @@ export default async function PaginaBiglietti({ params, searchParams }) {
   const h = await headers();
   const sito = (process.env.NEXT_PUBLIC_SITO_URL || `https://${h.get('host')}`).replace(/\/$/, '');
   const confermata = p.stato === 'pagata' || p.stato === 'gratis';
-  // eventi «si paga il giorno dell'evento» (query 192): quanto resta da saldare all'ingresso
-  const db = supabaseAdmin();
-  const { data: io } = await db.from('biglietteria_prenotazioni').select('id, gruppo_id').eq('token', token).maybeSingle();
-  const capo = io ? io.gruppo_id || io.id : null;
-  const { data: daSaldare } = capo ? await db.from('biglietteria_prenotazioni').select('totale_cent, metodo, biglietteria_spettacoli ( titolo )')
-    .or(`id.eq.${capo},gruppo_id.eq.${capo}`).eq('stato', 'gratis').in('metodo', ['ingresso', 'evento']).gt('totale_cent', 0) : { data: [] };
-  const ingresso = (daSaldare || []).reduce((n, x) => n + x.totale_cent, 0);
-  const soloIngresso = (daSaldare || []).filter((x) => x.metodo === 'ingresso').reduce((n, x) => n + x.totale_cent, 0);
-  const soloEvento = ingresso - soloIngresso;
-  // nel promemoria: gli eventi da pagare all'ingresso non entrano nel totale da pagare ora
-  const pp = { ...p, totale_cent: Math.max(0, (p.totale_cent || 0) - ingresso),
-    eventi: (p.eventi || []).map((e) => ({ ...e, ingresso: e.stato === 'gratis' && e.totale_cent > 0 })) };
-
+  // da pagare sul posto (query 197): all'ingresso (lo incassa la scuola) e durante l'evento (a chi fornisce)
+  const soloIngresso = p.ingresso_cent || 0, soloEvento = p.evento_cent || 0;
+  const ingresso = soloIngresso + soloEvento;
+  const pp = p;
   return (
     <>
       {/* il logo riporta alla pagina dell'evento, non all'app */}
@@ -53,7 +44,7 @@ export default async function PaginaBiglietti({ params, searchParams }) {
           <div className="bg-da-saldare" role="note">
             {soloIngresso > 0 && <strong>Da pagare il giorno dell&apos;evento, all&apos;ingresso: {euro(soloIngresso)}</strong>}
             {soloEvento > 0 && <strong>Da pagare durante l&apos;evento: {euro(soloEvento)}</strong>}
-            {(daSaldare || []).length > 1 && <span className="piccolo">{daSaldare.map((x) => `${x.biglietteria_spettacoli?.titolo}: ${euro(x.totale_cent)} ${x.metodo === 'evento' ? 'durante l\'evento' : 'all\'ingresso'}`).join(' · ')}</span>}
+            {(p.eventi || []).filter((e) => e.ingresso_cent || e.evento_cent).length > 1 && <span className="piccolo">{p.eventi.filter((e) => e.ingresso_cent || e.evento_cent).map((e) => `${e.spettacolo}: ${[e.ingresso_cent ? `${euro(e.ingresso_cent)} all'ingresso` : '', e.evento_cent ? `${euro(e.evento_cent)} durante l'evento` : ''].filter(Boolean).join(' + ')}`).join(' · ')}</span>}
           </div>
         )}
         {p.stato === 'da_pagare' && (
