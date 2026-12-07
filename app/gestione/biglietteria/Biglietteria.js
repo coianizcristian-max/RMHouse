@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabaseBrowser } from '@/lib/supabase/browser';
@@ -447,6 +447,7 @@ function Allievi({ b, spettacoli, allievi, prenotati, onFatto }) {
   const [esito, setEsito] = useState('');
   const [cerca, setCerca] = useState('');
   const [filtroPosti, setFiltroPosti] = useState({});   // evento → '' | 'zero' | 'piu' | 'meno'
+  const [ordina, setOrdina] = useState('cognome');        // cognome · nome · gruppo · posti
   const conAllieviSp = spettacoli.filter((x) => x.con_allievi);
   const [spScelto, setSpScelto] = useState(conAllieviSp.length === 1 ? conAllieviSp[0].id : '');
   const [ordineNomi, setOrdineNomi] = useState('');        // '' = indovinato dal file
@@ -580,6 +581,11 @@ function Allievi({ b, spettacoli, allievi, prenotati, onFatto }) {
         const visti = di.filter((a) => (!q || `${a.nome} ${a.cognome} ${a.gruppo || ''}`.toLowerCase().includes(q))
           && (!fp || (fp === 'zero' && a.posti === 0) || (fp === 'piu' && a.posti != null && a.posti > base) || (fp === 'meno' && a.posti != null && a.posti > 0 && a.posti < base)));
         const scegli = (k) => setFiltroPosti((x) => ({ ...x, [s.id]: x[s.id] === k ? '' : k }));
+        const cmp = (x, y) => String(x || '').localeCompare(String(y || ''), 'it', { sensitivity: 'base' });
+        const perCognome = (a, b2) => cmp(a.cognome, b2.cognome) || cmp(a.nome, b2.nome);
+        visti.sort(ordina === 'nome' ? (a, b2) => cmp(a.nome, b2.nome) || cmp(a.cognome, b2.cognome)
+          : ordina === 'gruppo' ? (a, b2) => cmp(a.gruppo || 'Altri', b2.gruppo || 'Altri') || perCognome(a, b2)
+            : ordina === 'posti' ? (a, b2) => (a.posti ?? base) - (b2.posti ?? base) || perCognome(a, b2) : perCognome);
         const gruppi = [...new Set(di.flatMap((a) => (a.gruppo || 'Altri').split(' | ')))].sort();
         return (
           <section key={s.id} className="pannello">
@@ -597,12 +603,27 @@ function Allievi({ b, spettacoli, allievi, prenotati, onFatto }) {
             {di.length > 0 && (
               <details open={!!fp || undefined} key={fp || 'tutti'}>
                 <summary>Elenco{fp ? ` · ${visti.length} ${fp === 'zero' ? 'senza posti' : fp === 'piu' ? 'con posti in più' : 'con meno posti'}` : ''}</summary>
-                <input className="bt-cerca" value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="Cerca" aria-label="Cerca allievo" />
+                <div className="bt-elenco-barra">
+                  <input className="bt-cerca" value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="Cerca" aria-label="Cerca allievo" />
+                  <label className="piccolo">Ordina per{' '}
+                    <select value={ordina} onChange={(e) => setOrdina(e.target.value)}>
+                      <option value="cognome">cognome</option>
+                      <option value="nome">nome</option>
+                      <option value="gruppo">gruppo</option>
+                      <option value="posti">posti</option>
+                    </select></label>
+                </div>
                 <ul className="bt-allievi">
-                  {visti.map((a) => (
-                    <li key={a.id}><span>{a.cognome} {a.nome}<span className="muto"> · {(a.gruppo || 'Altri').replaceAll(' | ', ' · ')}{a.data_nascita ? ` · ${dataBreve(a.data_nascita)}` : ' · senza data'}</span></span>
+                  {(ordina === 'gruppo'
+                    // per gruppo: chi è in più gruppi compare sotto ognuno
+                    ? visti.flatMap((a) => (a.gruppo || 'Altri').split(' | ').map((g) => ({ a, g }))).sort((x, y) => cmp(x.g, y.g) || perCognome(x.a, y.a))
+                    : visti.map((a) => ({ a, g: null }))).map(({ a, g }, i, tutte) => (
+                    <Fragment key={`${g || ''}-${a.id}`}>
+                    {g && g !== tutte[i - 1]?.g && <li className="bt-gruppo-testa">{g} <span className="muto">({tutte.filter((x) => x.g === g).length})</span></li>}
+                    <li><span>{ordina === 'nome' ? `${a.nome} ${a.cognome}` : `${a.cognome} ${a.nome}`}<span className="muto"> · {(a.gruppo || 'Altri').replaceAll(' | ', ' · ')}{a.data_nascita ? ` · ${dataBreve(a.data_nascita)}` : ' · senza data'}</span></span>
                       <PostiAllievo a={a} base={s.posti_per_allievo} usati={prenotati[a.id] || 0} onFatto={onFatto} />
                       <button type="button" className="link-btn piccolo pericolo" onClick={() => togli(a)} aria-label={`Togli ${a.nome}`}>togli</button></li>
+                    </Fragment>
                   ))}
                 </ul>
               </details>

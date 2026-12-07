@@ -5641,3 +5641,8 @@ body:has(.sportello) .bottone-rapide { display: none; }
 .bt-posti-reset { padding: .15rem .4rem; }
 .bt-posti-stato { justify-self: start; color: #1e7a3c; white-space: nowrap; overflow: visible; }
 @media (max-width: 640px) { .bt-posti-allievo { grid-template-columns: auto 2rem 2.2rem 2rem 3.4rem 1.6rem; justify-content: start; } .bt-posti-etichetta { justify-self: start; } }
+
+/* 250 — elenco allievi: ordinamento */
+.bt-elenco-barra { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; margin: .3rem 0; }
+.bt-elenco-barra .bt-cerca { margin: 0; }
+.bt-allievi li.bt-gruppo-testa { display: block; font-weight: 700; font-size: .85rem; text-transform: uppercase; letter-spacing: .03em; background: var(--grigio-tenue, #f4f4f4); padding: .35rem .5rem; }
