@@ -411,15 +411,15 @@ function PostiAllievo({ a, base, usati, onFatto }) {
 
 // stampa / esporta l'elenco allievi di un evento, così com'è filtrato e ordinato a schermo
 const SCAPPA = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-function stampaAllievi(s, elenco, base, filtro, ordina) {
+function stampaAllievi(s, elenco, base, filtro, ordina, prenotati = {}) {
   const righe = [...elenco];
   const perGruppo = ordina === 'gruppo';
   const blocchi = perGruppo
     ? [...new Set(righe.flatMap((a) => (a.gruppo || 'Altri').split(' | ')))].sort((x, y) => x.localeCompare(y, 'it')).map((g) => [g, righe.filter((a) => (a.gruppo || 'Altri').split(' | ').includes(g)).sort((x, y) => x.cognome.localeCompare(y.cognome, 'it') || x.nome.localeCompare(y.nome, 'it'))])
     : [['', righe]];
-  const tabella = (lista) => `<table><thead><tr><th>#</th><th>${ordina === 'nome' ? 'Nome Cognome' : 'Cognome Nome'}</th><th>Gruppo</th><th>Posti</th><th>Data di nascita</th></tr></thead><tbody>${
-    lista.map((a, i) => `<tr><td>${i + 1}</td><td>${SCAPPA(ordina === 'nome' ? `${a.nome} ${a.cognome}` : `${a.cognome} ${a.nome}`)}</td><td>${SCAPPA((a.gruppo || '').replaceAll(' | ', ', '))}</td><td class="n">${a.posti ?? base}</td><td>${a.data_nascita ? SCAPPA(new Date(a.data_nascita).toLocaleDateString('it-IT')) : ''}</td></tr>`).join('')}</tbody></table>`;
-  const titoloFiltro = filtro === 'zero' ? ' · senza posti' : filtro === 'piu' ? ` · con più di ${base} posti` : filtro === 'meno' ? ` · con meno di ${base} posti` : '';
+  const tabella = (lista) => `<table><thead><tr><th>#</th><th>${ordina === 'nome' ? 'Nome Cognome' : 'Cognome Nome'}</th><th>Gruppo</th><th>Posti</th><th>Prenotati</th><th>Data di nascita</th></tr></thead><tbody>${
+    lista.map((a, i) => `<tr><td>${i + 1}</td><td>${SCAPPA(ordina === 'nome' ? `${a.nome} ${a.cognome}` : `${a.cognome} ${a.nome}`)}</td><td>${SCAPPA((a.gruppo || '').replaceAll(' | ', ', '))}</td><td class="n">${a.posti ?? base}</td><td class="n">${prenotati[a.id] || ''}</td><td>${a.data_nascita ? SCAPPA(new Date(a.data_nascita).toLocaleDateString('it-IT')) : ''}</td></tr>`).join('')}</tbody></table>`;
+  const titoloFiltro = TITOLO_FILTRO(filtro, base) ? ` · ${TITOLO_FILTRO(filtro, base)}` : '';
   // si stampa dalla pagina stessa (niente finestre nuove: i browser e le regole di sicurezza del sito le bloccano)
   document.getElementById('stampa-allievi')?.remove();
   const box = document.createElement('div');
@@ -432,10 +432,12 @@ function stampaAllievi(s, elenco, base, filtro, ordina) {
   window.addEventListener('afterprint', fine);
   setTimeout(() => window.print(), 50);
 }
-function esportaAllievi(s, elenco, base) {
+// nome dei filtri dell'elenco allievi (chip sopra l'elenco)
+const TITOLO_FILTRO = (f, base) => ({ zero: 'senza posti', piu: `con più di ${base} posti`, meno: `con meno di ${base} posti`, si: 'hanno prenotato', no: 'non hanno ancora prenotato' }[f] || '');
+function esportaAllievi(s, elenco, base, prenotati = {}) {
   const c = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const righe = [['Cognome', 'Nome', 'Gruppo', 'Posti', 'Data di nascita'],
-    ...elenco.map((a) => [a.cognome, a.nome, (a.gruppo || '').replaceAll(' | ', ', '), a.posti ?? base, a.data_nascita || ''])];
+  const righe = [['Cognome', 'Nome', 'Gruppo', 'Posti', 'Prenotati', 'Data di nascita'],
+    ...elenco.map((a) => [a.cognome, a.nome, (a.gruppo || '').replaceAll(' | ', ', '), a.posti ?? base, prenotati[a.id] || 0, a.data_nascita || ''])];
   const blob = new Blob([String.fromCharCode(0xFEFF) + righe.map((r) => r.map(c).join(';')).join('\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `allievi-${(s.titolo || 'evento').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)}.csv`; a.click(); URL.revokeObjectURL(a.href);
 }
@@ -656,8 +658,11 @@ function Allievi({ b, spettacoli, allievi, prenotati, onFatto }) {
         const extraTot = piu.reduce((n, a) => n + a.posti - base, 0);
         const postiTot = di.reduce((n, a) => n + (a.posti ?? base), 0);
         const fp = filtroPosti[s.id] || '';
+        // chi ha già prenotato (anche da pagare) e chi manca (esclusi quelli senza posti, che non possono prenotare)
+        const hanno = di.filter((a) => prenotati[a.id] > 0), mancano = di.filter((a) => !prenotati[a.id] && a.posti !== 0);
         const visti = di.filter((a) => (!q || `${a.nome} ${a.cognome} ${a.gruppo || ''}`.toLowerCase().includes(q))
-          && (!fp || (fp === 'zero' && a.posti === 0) || (fp === 'piu' && a.posti != null && a.posti > base) || (fp === 'meno' && a.posti != null && a.posti > 0 && a.posti < base)));
+          && (!fp || (fp === 'zero' && a.posti === 0) || (fp === 'piu' && a.posti != null && a.posti > base) || (fp === 'meno' && a.posti != null && a.posti > 0 && a.posti < base)
+            || (fp === 'si' && prenotati[a.id] > 0) || (fp === 'no' && !prenotati[a.id] && a.posti !== 0)));
         const scegli = (k) => setFiltroPosti((x) => ({ ...x, [s.id]: x[s.id] === k ? '' : k }));
         const cmp = (x, y) => String(x || '').localeCompare(String(y || ''), 'it', { sensitivity: 'base' });
         const perCognome = (a, b2) => cmp(a.cognome, b2.cognome) || cmp(a.nome, b2.nome);
@@ -675,16 +680,19 @@ function Allievi({ b, spettacoli, allievi, prenotati, onFatto }) {
                 {zero.length > 0 && <button type="button" className="bt-chip rosso" aria-pressed={fp === 'zero'} onClick={() => scegli('zero')}>{zero.length} senza posti</button>}
                 {piu.length > 0 && <button type="button" className="bt-chip arancio" aria-pressed={fp === 'piu'} onClick={() => scegli('piu')}>{piu.length} con più di {base} posti (+{extraTot})</button>}
                 {meno.length > 0 && <button type="button" className="bt-chip" aria-pressed={fp === 'meno'} onClick={() => scegli('meno')}>{meno.length} con meno di {base} posti</button>}
+                <span className="bt-chip-sep" aria-hidden="true" />
+                <button type="button" className="bt-chip verde" aria-pressed={fp === 'si'} onClick={() => scegli('si')}>{hanno.length} hanno prenotato</button>
+                <button type="button" className="bt-chip blu" aria-pressed={fp === 'no'} onClick={() => scegli('no')}>{mancano.length} non hanno ancora prenotato</button>
                 {fp && <button type="button" className="link-btn piccolo" onClick={() => scegli(fp)}>mostra tutti</button>}
               </div>
             )}
             {di.length > 0 && (
               <details open={!!fp || undefined} key={fp || 'tutti'}>
-                <summary>Elenco{fp ? ` · ${visti.length} ${fp === 'zero' ? 'senza posti' : fp === 'piu' ? `con più di ${base} posti` : `con meno di ${base} posti`}` : ''}</summary>
+                <summary>Elenco{fp ? ` · ${visti.length} ${TITOLO_FILTRO(fp, base)}` : ''}</summary>
                 <div className="bt-elenco-barra">
                   <input className="bt-cerca" type="search" value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="Cerca allievo/a o gruppo" aria-label="Cerca allievo" />
-                  <button type="button" className="btn btn-piccolo" onClick={() => stampaAllievi(s, visti, base, fp, ordina)}>Stampa</button>
-                  <button type="button" className="btn btn-piccolo" onClick={() => esportaAllievi(s, visti, base)}>Esporta CSV</button>
+                  <button type="button" className="btn btn-piccolo" onClick={() => stampaAllievi(s, visti, base, fp, ordina, prenotati)}>Stampa</button>
+                  <button type="button" className="btn btn-piccolo" onClick={() => esportaAllievi(s, visti, base, prenotati)}>Esporta CSV</button>
                   <label className="piccolo bt-ordina">Ordina per{' '}
                     <select value={ordina} onChange={(e) => setOrdina(e.target.value)}>
                       <option value="cognome">cognome</option>

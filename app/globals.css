@@ -5711,3 +5711,8 @@ body:has(.sportello) .bottone-rapide { display: none; }
   .bt-sp-griglia input[type="datetime-local"] { min-width: 0; width: 100%; }
   .bt-sp-schede-tit { flex-basis: 100%; }
 }
+
+/* 258 — chi ha prenotato / chi manca */
+.bt-chip.verde { border-color: #9fd3b0; background: #eaf6ee; color: #1f7a3d; }
+.bt-chip.blu { border-color: #a9c4ef; background: #edf3fd; color: #1d4f9c; }
+.bt-chip-sep { flex-basis: 100%; height: 0; }
