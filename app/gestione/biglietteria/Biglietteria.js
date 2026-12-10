@@ -682,10 +682,10 @@ function Allievi({ b, spettacoli, allievi, prenotati, onFatto }) {
               <details open={!!fp || undefined} key={fp || 'tutti'}>
                 <summary>Elenco{fp ? ` · ${visti.length} ${fp === 'zero' ? 'senza posti' : fp === 'piu' ? `con più di ${base} posti` : `con meno di ${base} posti`}` : ''}</summary>
                 <div className="bt-elenco-barra">
-                  <input className="bt-cerca" value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="Cerca" aria-label="Cerca allievo" />
+                  <input className="bt-cerca" type="search" value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="Cerca allievo/a o gruppo" aria-label="Cerca allievo" />
                   <button type="button" className="btn btn-piccolo" onClick={() => stampaAllievi(s, visti, base, fp, ordina)}>Stampa</button>
                   <button type="button" className="btn btn-piccolo" onClick={() => esportaAllievi(s, visti, base)}>Esporta CSV</button>
-                  <label className="piccolo">Ordina per{' '}
+                  <label className="piccolo bt-ordina">Ordina per{' '}
                     <select value={ordina} onChange={(e) => setOrdina(e.target.value)}>
                       <option value="cognome">cognome</option>
                       <option value="nome">nome</option>
@@ -700,7 +700,7 @@ function Allievi({ b, spettacoli, allievi, prenotati, onFatto }) {
                     : visti.map((a) => ({ a, g: null }))).map(({ a, g }, i, tutte) => (
                     <Fragment key={`${g || ''}-${a.id}`}>
                     {g && g !== tutte[i - 1]?.g && <li className="bt-gruppo-testa">{g} <span className="muto">({tutte.filter((x) => x.g === g).length})</span></li>}
-                    <li><span>{ordina === 'nome' ? `${a.nome} ${a.cognome}` : `${a.cognome} ${a.nome}`}<span className="muto"> · {(a.gruppo || 'Altri').replaceAll(' | ', ' · ')}{a.data_nascita ? ` · ${dataBreve(a.data_nascita)}` : ' · senza data'}</span></span>
+                    <li className="bt-al-riga"><span className="bt-al-chi"><span className="bt-al-nome">{ordina === 'nome' ? `${a.nome} ${a.cognome}` : `${a.cognome} ${a.nome}`}</span><span className="muto bt-al-gruppi">{(a.gruppo || 'Altri').replaceAll(' | ', ' · ')}{a.data_nascita ? ` · ${dataBreve(a.data_nascita)}` : ' · senza data'}</span></span>
                       <PostiAllievo a={a} base={s.posti_per_allievo} usati={prenotati[a.id] || 0} onFatto={onFatto} />
                       <span className="bt-azioni-allievo">
                         <button type="button" className="link-btn piccolo" onClick={() => setModifico((x) => (x === `${g || ''}-${a.id}` ? null : `${g || ''}-${a.id}`))} aria-label={`Modifica ${a.nome}`}>modifica</button>
@@ -1233,21 +1233,39 @@ function spiegaErrore(t) {
 const quandoBreve = (d) => new Date(d).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' });
 function EmailFerme({ b, giro }) {
   const [righe, setRighe] = useState(null);
+  const [stato, setStato] = useState(null);      // riepilogo di tutte le email (query 202)
   const [aperte, setAperte] = useState(false);
   const [esito, setEsito] = useState('');
   async function carica() {
-    const { data, error } = await supabaseBrowser().rpc('biglietteria_email_ferme', { p_biglietteria: b.id });
+    const sb = supabaseBrowser();
+    const [{ data, error }, st] = await Promise.all([
+      sb.rpc('biglietteria_email_ferme', { p_biglietteria: b.id }),
+      sb.rpc('biglietteria_email_stato', { p_biglietteria: b.id }),
+    ]);
     setRighe(error ? null : data || []);
+    setStato(st.error ? null : st.data);
   }
   useEffect(() => { carica(); }, [b.id, giro]); // eslint-disable-line react-hooks/exhaustive-deps
   // finché ci sono email ferme si ricontrolla da solo ogni 30 secondi (quando partono, il riquadro sparisce)
-  const ferme = righe ? righe.length : 0;
+  const ferme = (righe ? righe.length : 0) + (stato ? stato.in_coda + stato.spedite : 0);
   useEffect(() => {
     if (!ferme) return undefined;
     const t = setInterval(() => { if (document.visibilityState === 'visible') carica(); }, 30000);
     return () => clearInterval(t);
   }, [ferme, b.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!righe || !righe.length) return null;
+  // riga sempre visibile: quante email partite, consegnate, in coda
+  const riassunto = stato && stato.totale > 0 && (
+    <p className="bt-email-stato piccolo">
+      <strong>Email agli iscritti:</strong> {stato.totale} in tutto · <b className="verde">{stato.consegnate} consegnate</b>
+      {stato.spedite ? ` · ${stato.spedite} spedite (consegna in verifica)` : ''}
+      {stato.in_coda ? <> · <b className="arancio">{stato.in_coda} in coda</b></> : ''}
+      {stato.errori ? <> · <b className="rosso">{stato.errori} non riuscite</b></> : ''}
+      {stato.non_consegnate ? <> · <b className="rosso">{stato.non_consegnate} non consegnate</b></> : ''}
+      {!stato.in_coda && !stato.errori && !stato.non_consegnate ? ' · ✓ nessuna email ferma' : ''}
+      {' '}<button type="button" className="link-btn piccolo" onClick={carica}>aggiorna</button>
+    </p>
+  );
+  if (!righe || !righe.length) return riassunto || null;
   const errori = righe.filter((r) => r.stato === 'errore').length;
   const nonConsegnate = righe.filter((r) => r.stato === 'non_consegnata').length;
   const adesso = Date.now();
@@ -1261,6 +1279,7 @@ function EmailFerme({ b, giro }) {
   }
   return (
     <div className={`bt-email-ferme${errori || nonConsegnate ? ' con-errori' : ''}`} role="status">
+      {riassunto}
       <p><strong>⚠ {righe.length - nonConsegnate > 0 ? `${righe.length - nonConsegnate} email non ancora partite` : ''}{righe.length - nonConsegnate > 0 && nonConsegnate ? ' · ' : ''}{nonConsegnate ? `${nonConsegnate} non consegnate` : ''}</strong>
         {errori ? ` · ${errori} non riuscite` : ''}{rimandate ? ` · ${rimandate} rimandate (limite di invio raggiunto)` : ''}{riprovano ? ` · ${riprovano} in attesa di un nuovo tentativo` : ''}
         {' '}<button type="button" className="link-btn piccolo" onClick={() => setAperte((x) => !x)}>{aperte ? 'nascondi' : 'vedi quali'}</button>

@@ -5681,3 +5681,33 @@ body:has(.sportello) .bottone-rapide { display: none; }
 .bt-sp-schede button { border: 1.5px solid var(--linea); background: var(--bianco); color: var(--testo); border-radius: 10px; padding: .45rem .95rem; font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.08); transition: border-color .15s, background .15s; }
 .bt-sp-schede button:hover { border-color: var(--rosso); }
 .bt-sp-schede button[aria-pressed="true"] { background: var(--rosso); border-color: var(--rosso); color: #fff; box-shadow: none; }
+
+/* 257 — riepilogo email della biglietteria, sempre visibile */
+.bt-email-stato { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--linea); border-radius: 10px; background: var(--bianco); }
+.bt-email-ferme .bt-email-stato { border: 0; padding: 0; background: none; }
+.bt-email-stato .verde { color: var(--ok); }
+.bt-email-stato .arancio { color: var(--attenzione); }
+
+/* 257 — elenco allievi e scheda evento sul telefono */
+.bt-al-gruppi::before { content: ' · '; }
+.bt-elenco-barra .bt-cerca { min-height: 40px; padding: 0 12px; border: 1.5px solid var(--linea); border-radius: 10px; font: inherit; font-size: 15px; background: var(--bianco); color: var(--testo); flex: 1 1 220px; }
+.bt-ordina select { min-height: 36px; padding: 0 8px; border: 1.5px solid var(--linea); border-radius: 8px; font: inherit; background: var(--bianco); color: var(--testo); }
+@media (max-width: 640px) {
+  .bt-allievi { max-height: none; overflow: visible; }
+  .bt-allievi li.bt-al-riga { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; padding: 10px 2px; }
+  .bt-allievi li.bt-al-riga > .bt-al-chi { grid-row: 1; grid-column: 1; }
+  .bt-allievi li.bt-al-riga > .bt-azioni-allievo { grid-row: 1; grid-column: 2; align-self: start; display: flex; gap: 4px; }
+  .bt-allievi li.bt-al-riga > .bt-posti-allievo { grid-row: 2; grid-column: 1 / -1; }
+  .bt-al-nome { display: block; font-weight: 700; }
+  .bt-al-gruppi { display: block; font-size: .85em; }
+  .bt-al-gruppi::before { content: none; }
+  .bt-posti-allievo { grid-template-columns: auto 2.2rem 2rem 2.2rem auto 1.4rem; justify-content: start; }
+  .bt-posti-allievo .bt-freccia { width: 2.2rem; height: 2.2rem; }
+  .bt-elenco-barra { gap: .5rem; }
+  .bt-elenco-barra .bt-cerca { flex: 1 1 100%; }
+  .bt-elenco-barra .btn { flex: 1 1 0; }
+  .bt-ordina { flex: 1 1 100%; }
+  .bt-sp-griglia .c2, .bt-sp-griglia .c3, .bt-sp-griglia .c4, .bt-sp-griglia .c6, .bt-sp-griglia .c7, .bt-sp-griglia .c8 { grid-column: 1 / -1; }
+  .bt-sp-griglia input[type="datetime-local"] { min-width: 0; width: 100%; }
+  .bt-sp-schede-tit { flex-basis: 100%; }
+}
