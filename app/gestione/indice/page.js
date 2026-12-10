@@ -34,6 +34,8 @@ const SEZIONI = [
       ['Affitto sale e feste', '/gestione/spazi', 'Richieste da confermare, agenda delle sale, incassi, blocco manuale di una sala.'],
       ['Listino degli affitti', '/gestione/spazi/listino', 'Tariffe orarie per sala e pacchetti festa: è quello che fa il preventivo automatico sul sito.'],
       ['Eventi', '/gestione/eventi', 'Open day, saggi, stage e campus con locandina, posti, iscrizioni e fino a tre in evidenza.'],
+      ['Biglietteria saggio', '/gestione/biglietteria', 'Prenotazioni del pubblico per saggi e feste: eventi con posti e prezzi (anche biglietti in più a tariffa, opzioni extra, pagamento online, all\'ingresso o durante l\'evento), elenco allievi da Excel con i posti di ognuno, chi ha prenotato e chi manca (stampa e CSV), email con i biglietti QR e controllo delle email partite. Online chiude da sola alle 00:01 del giorno dell\'evento.'],
+      ['Ingresso saggio (QR)', '/gestione/biglietteria/ingresso', 'Dal telefono si inquadrano i QR dei biglietti: ognuno si segna una volta sola, con il registro delle presenze per evento e gli incassi all\'ingresso.'],
       ['Workshop', '/gestione/workshop', 'Eventi a spot con insegnanti esterni: i giorni (momenti) con i posti, le opzioni (anche "solo un giorno") con i prezzi a scaglioni per allievi ed esterni, descrizione con grassetto ed elenchi e anteprima sul telefono, iscrizioni dall\'app, dal link pubblico e dallo Sportello, appello per giorno (anche dal calendario), incassi e compenso dell\'insegnante.'],
     ],
   },

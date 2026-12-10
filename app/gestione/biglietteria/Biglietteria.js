@@ -528,6 +528,9 @@ function Allievi({ b, spettacoli, allievi, prenotati, onFatto }) {
   const [filtroPosti, setFiltroPosti] = useState({});   // evento → '' | 'zero' | 'piu' | 'meno'
   const [ordina, setOrdina] = useState('cognome');        // cognome · nome · gruppo · posti
   const [modifico, setModifico] = useState(null);          // `${gruppo}-${id}` della riga aperta in modifica
+  const [apriCarica, setApriCarica] = useState(false);     // riquadro «Carica da Excel» (aperto da solo se l'elenco è vuoto)
+  const [info, setInfo] = useState(false);                 // «Come funziona», a scomparsa
+  const [evSel, setEvSel] = useState('');                  // evento mostrato (uno alla volta: meno scorrimento)
   const conAllieviSp = spettacoli.filter((x) => x.con_allievi);
   const [spScelto, setSpScelto] = useState(conAllieviSp.length === 1 ? conAllieviSp[0].id : '');
   const [ordineNomi, setOrdineNomi] = useState('');        // '' = indovinato dal file
@@ -578,13 +581,42 @@ function Allievi({ b, spettacoli, allievi, prenotati, onFatto }) {
   }
   const q = cerca.trim().toLowerCase();
   const conAllievi = spettacoli.filter((s) => s.con_allievi);
+  const mostraCarica = apriCarica || allievi.length === 0 || letto.righe.length > 0 || !!letto.manca;
+  const evento = conAllievi.find((x) => x.id === evSel) || conAllievi[0];
   return (
     <>
-      <section className="pannello">
-        <h3>Carica gli iscritti</h3>
-        <p className="piccolo muto">Un solo file per tutti gli spettacoli. Prima riga con le intestazioni: <strong>Nome, Cognome, Gruppo, Spettacolo, Data di nascita</strong>.
-          In «Spettacolo» scrivi il numero ({conAllievi.map((s) => `${s.ordine} = ${s.titolo}`).join(', ')}), oppure l&apos;ora o una parola del titolo.
-          Ricaricando il file, chi c&apos;è già viene aggiornato.</p>
+      <div className="bt-al-testa">
+        {conAllievi.length > 1 && (
+          <nav className="bt-al-eventi" aria-label="Evento">
+            {conAllievi.map((x) => (
+              <button key={x.id} type="button" aria-pressed={evento?.id === x.id} onClick={() => setEvSel(x.id)} style={{ '--colore-evento': x.colore || coloreEvento(x.ordine) }}>
+                <span className="bt-sp-pallino" aria-hidden="true" />{x.ordine} · {x.titolo}
+                <span className="bt-al-n">{allievi.filter((a) => a.spettacolo_id === x.id).length}</span>
+              </button>
+            ))}
+          </nav>
+        )}
+        <div className="bt-al-comandi">
+          <button type="button" className="btn btn-piccolo" aria-expanded={mostraCarica} onClick={() => setApriCarica((x) => !x)}>⬆ Carica da Excel</button>
+          <button type="button" className="link-btn piccolo" aria-expanded={info} onClick={() => setInfo((x) => !x)}>ⓘ Come funziona</button>
+        </div>
+      </div>
+      {info && (
+        <div className="bt-al-info piccolo">
+          <p>Il pubblico sceglie evento → gruppo → allievo (vede solo nome e iniziale del cognome) e, se nell&apos;evento è attivo, conferma con la data di nascita
+            dell&apos;allievo (si toglie in Eventi → Allievi). Ogni allievo ha i suoi posti fino al giorno «posti liberi a tutti»: da lì chiunque prenota quelli rimasti.</p>
+          <p>Online si prenotano solo i posti standard; chi ne ha di più li aggiunge la segreteria («Aggiungi iscritti a mano»). Chi ha 0 posti (quota non saldata) non può prenotare.</p>
+          <p>Il file: un solo Excel o CSV per tutti gli eventi, prima riga <strong>Nome, Cognome, Gruppo, Spettacolo, Data di nascita</strong>. In «Spettacolo» il numero
+            ({conAllievi.map((x) => `${x.ordine} = ${x.titolo}`).join(', ')}), l&apos;ora o una parola del titolo. Ricaricandolo, chi c&apos;è già viene aggiornato.</p>
+        </div>
+      )}
+      {mostraCarica && (
+      <section className="pannello bt-carica">
+        <div className="bt-carica-testa">
+          <h3>Carica gli iscritti da Excel</h3>
+          {allievi.length > 0 && <button type="button" className="link-btn piccolo" onClick={() => { setApriCarica(false); setTesto(''); setTabella(null); }}>chiudi</button>}
+        </div>
+        <p className="piccolo muto">Colonne: <strong>Nome, Cognome, Gruppo, Spettacolo, Data di nascita</strong> ({conAllievi.map((x) => `${x.ordine} = ${x.titolo}`).join(' · ')}). Dettagli in «Come funziona».</p>
         <div className="azioni">
           <input type="file" accept=".xlsx,.csv,.txt,.numbers,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={file} aria-label="File Excel o CSV" />
           <label className="spunta"><input type="checkbox" checked={sostituisci} onChange={(e) => setSostituisci(e.target.checked)} /><span>sostituisci l&apos;elenco degli spettacoli di questo file (restano quelli con prenotazioni)</span></label>
@@ -647,10 +679,11 @@ function Allievi({ b, spettacoli, allievi, prenotati, onFatto }) {
               {' '}<button type="button" className="btn btn-primario btn-piccolo" onClick={carica}>Carica {letto.righe.length}</button></p>
           </>
         )}
-        {esito && <p className="piccolo" role="status">{esito}</p>}
       </section>
+      )}
+      {esito && <p className="piccolo bt-al-esito" role="status">{esito}</p>}
 
-      {conAllievi.map((s) => {
+      {conAllievi.filter((x) => x.id === evento?.id).map((s) => {
         const di = allievi.filter((a) => a.spettacolo_id === s.id);
         // riepilogo dei posti per allievo (frecce ▼▲ / query): senza posti, con posti in più, con meno posti
         const base = s.posti_per_allievo;
@@ -671,9 +704,11 @@ function Allievi({ b, spettacoli, allievi, prenotati, onFatto }) {
             : ordina === 'posti' ? (a, b2) => (a.posti ?? base) - (b2.posti ?? base) || perCognome(a, b2) : perCognome);
         const gruppi = [...new Set(di.flatMap((a) => (a.gruppo || 'Altri').split(' | ')))].sort();
         return (
-          <section key={s.id} className="pannello">
-            <h3>{s.ordine} · {s.titolo} <span className="muto piccolo">· {di.length} allievi in {gruppi.length} gruppi · {s.posti_per_allievo} posti ciascuno</span></h3>
-            <NuovoAllievo s={s} gruppi={gruppi} onFatto={onFatto} />
+          <section key={s.id} className="pannello bt-al-sez">
+            <div className="bt-al-sez-testa">
+              <h3>{s.ordine} · {s.titolo} <span className="muto piccolo">· {di.length} allievi in {gruppi.length} gruppi · {s.posti_per_allievo} posti ciascuno</span></h3>
+              <NuovoAllievo s={s} gruppi={gruppi} onFatto={onFatto} />
+            </div>
             {di.length > 0 && (
               <div className="bt-posti-riep">
                 <span className="piccolo">Posti riservati agli allievi: <strong>{postiTot}</strong></span>
@@ -687,8 +722,7 @@ function Allievi({ b, spettacoli, allievi, prenotati, onFatto }) {
               </div>
             )}
             {di.length > 0 && (
-              <details open={!!fp || undefined} key={fp || 'tutti'}>
-                <summary>Elenco{fp ? ` · ${visti.length} ${TITOLO_FILTRO(fp, base)}` : ''}</summary>
+              <div className="bt-al-elenco">
                 <div className="bt-elenco-barra">
                   <input className="bt-cerca" type="search" value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="Cerca allievo/a o gruppo" aria-label="Cerca allievo" />
                   <button type="button" className="btn btn-piccolo" onClick={() => stampaAllievi(s, visti, base, fp, ordina, prenotati)}>Stampa</button>
@@ -700,7 +734,9 @@ function Allievi({ b, spettacoli, allievi, prenotati, onFatto }) {
                       <option value="gruppo">gruppo</option>
                       <option value="posti">posti</option>
                     </select></label>
+                  <span className="piccolo muto bt-al-conta">{visti.length === di.length ? `${di.length} allievi` : `${visti.length} di ${di.length}${fp ? ` · ${TITOLO_FILTRO(fp, base)}` : ''}`}</span>
                 </div>
+                {visti.length === 0 && <p className="piccolo muto">Nessun allievo con questi filtri.</p>}
                 <ul className="bt-allievi">
                   {(ordina === 'gruppo'
                     // per gruppo: chi è in più gruppi compare sotto ognuno
@@ -718,7 +754,7 @@ function Allievi({ b, spettacoli, allievi, prenotati, onFatto }) {
                     </Fragment>
                   ))}
                 </ul>
-              </details>
+              </div>
             )}
           </section>
         );
@@ -891,6 +927,7 @@ Per eventuali modifiche alla prenotazione rivolgiti alla segreteria.
 A presto!
 {scuola}`;
 function EmailEBiglietto({ b, spettacoli, onFatto }) {
+  const [sezEb, setSezEb] = useState('email');   // una sezione alla volta, con la sua anteprima accanto
   const [oggetto, setOggetto] = useState(b.email_oggetto || 'I tuoi biglietti · {evento}');
   const [testo, setTesto] = useState(b.email_testo || EMAIL_BASE);
   const [conferma, setConferma] = useState(b.testo_conferma || '');
@@ -924,19 +961,30 @@ function EmailEBiglietto({ b, spettacoli, onFatto }) {
   }
   return (
     <section className="pannello">
-      <div className="bt-graf">
+      <nav className="bt-sp-schede bt-eb-schede" aria-label="Cosa modifichi">
+        <span className="bt-sp-schede-tit">Sezioni:</span>
+        {[['pagina', 'Pagina di prenotazione'], ['email', 'Email di conferma'], ['biglietto', 'Biglietto']].map(([k, t]) => (
+          <button key={k} type="button" aria-pressed={sezEb === k} onClick={() => setSezEb(k)}>{t}</button>
+        ))}
+      </nav>
+      <div className={`bt-graf${sezEb === 'pagina' ? ' bt-graf-solo' : ''}`}>
         <div className="bt-campi">
-          <h3 className="bt-largo">Nota sotto il riepilogo (pagina di prenotazione)</h3>
+          {sezEb === 'pagina' && (
+            <>
+          <h4 className="bt-largo bt-eb-sotto">Nota sotto il riepilogo</h4>
           <div className="campo bt-largo"><label htmlFor="em-r">Si vede sotto il riquadro con eventi e totale, mentre si prenota</label>
             <textarea id="em-r" rows={3} value={notaRiep} onChange={(e) => setNotaRiep(e.target.value)} />
             <button type="button" className="link-btn piccolo" onClick={() => setNotaRiep(NOTA_RIEPILOGO)}>rimetti il testo di serie</button></div>
 
-          <h3 className="bt-largo">Messaggio appena finita la prenotazione</h3>
+          <h4 className="bt-largo bt-eb-sotto">Messaggio appena finita la prenotazione</h4>
           <div className="campo bt-largo"><label htmlFor="em-c">Si vede in alto nella pagina «Prenotato ✓» / «Prenotazione salvata ✓» (vuoto = niente)</label>
             <textarea id="em-c" rows={3} value={conferma} onChange={(e) => setConferma(e.target.value)} placeholder="es. Grazie {nome}! Ci vediamo il 20 dicembre al Teatro Comunale. Il tuo codice è {codice}." /></div>
           <p className="piccolo muto bt-largo">Segnaposti: <code>{'{nome}'}</code> <code>{'{codice}'}</code>. Sotto restano le informazioni di sempre (pagamento, promemoria, biglietti).</p>
 
-          <h3 className="bt-largo">Email di conferma (con i biglietti)</h3>
+            </>
+          )}
+          {sezEb === 'email' && (
+            <>
           <div className="campo bt-largo"><label htmlFor="em-m">Mittente delle email della biglietteria (biglietti, promemoria, conferme)</label>
             <input id="em-m" value={mittente} onChange={(e) => setMittente(e.target.value)} placeholder="es. Ritmo Metropolitano Biglietteria <biglietteria@ritmometropolitano.com>" />
             <span className="piccolo muto">Vuoto = lo stesso delle altre email (Gestione → Sede). L&apos;indirizzo deve essere del dominio verificato su Resend; le risposte arrivano all&apos;email della sede.</span></div>
@@ -947,10 +995,11 @@ function EmailEBiglietto({ b, spettacoli, onFatto }) {
           <p className="piccolo muto bt-largo">Si sostituiscono da soli: <code>{'{nome}'}</code> <code>{'{cognome}'}</code> <code>{'{codice}'}</code> (prenotazione)
             {' '}<code>{'{eventi}'}</code> (elenco eventi e posti) <code>{'{link}'}</code> (pagina dei biglietti: se lo togli lo aggiungo in fondo)
             {' '}<code>{'{evento}'}</code> <code>{'{scuola}'}</code>. <button type="button" className="link-btn piccolo" onClick={() => setTesto(EMAIL_BASE)}>rimetti il testo di serie</button></p>
-          <div className="bt-largo"><strong className="piccolo">Anteprima email</strong>
-            <div className="bt-email-anteprima">{emLogo && <img src={emLogo} alt="" className="bt-email-logo" />}{emImg && <img src={emImg} alt="" className="bt-email-img" />}<strong>{esempio(oggetto)}</strong>{'\n\n'}{esempio(testo)}{testo.includes('{link}') ? '' : '\n\nI tuoi biglietti: https://…/biglietti/…'}</div></div>
-
-          <h3 className="bt-largo">Il biglietto (una schermata di telefono per persona)</h3>
+            </>
+          )}
+          {sezEb === 'biglietto' && (
+            <>
+          <p className="piccolo muto bt-largo">Una schermata di telefono per persona, con il QR da mostrare all&apos;ingresso.</p>
           <div className="bt-colori bt-largo">
             <label>Sfondo<input type="color" value={g.sfondo} onChange={setC('sfondo')} /></label>
             <label>Testo<input type="color" value={g.testo} onChange={setC('testo')} /></label>
@@ -961,13 +1010,21 @@ function EmailEBiglietto({ b, spettacoli, onFatto }) {
           <div className="campo bt-largo"><label htmlFor="bg-t">Titolo (vuoto = nome della biglietteria)</label><input id="bg-t" value={g.titolo} onChange={setC('titolo')} placeholder={b.titolo} /></div>
           <div className="campo bt-largo"><label htmlFor="bg-s">Testo sopra il QR</label><textarea id="bg-s" rows={2} value={g.testo_sopra} onChange={setC('testo_sopra')} placeholder="es. Teatro Comunale, via Roma 1 · apertura porte 15:00" /></div>
           <div className="campo bt-largo"><label htmlFor="bg-u">Testo in fondo</label><textarea id="bg-u" rows={2} value={g.testo_sotto} onChange={setC('testo_sotto')} /></div>
-          <div className="azioni bt-largo"><button type="button" className="btn btn-primario" onClick={salva}>Salva</button>{esito && <span className="piccolo">{esito}</span>}</div>
+            </>
+          )}
+          <div className="azioni bt-largo"><button type="button" className="btn btn-primario" onClick={salva}>Salva</button>{esito && <span className="piccolo">{esito}</span>}<span className="piccolo muto">salva tutte e tre le sezioni</span></div>
         </div>
+        {sezEb === 'email' && (
+          <div className="bt-graf-anteprima"><strong className="piccolo">Anteprima email</strong>
+            <div className="bt-email-anteprima">{emLogo && <img src={emLogo} alt="" className="bt-email-logo" />}{emImg && <img src={emImg} alt="" className="bt-email-img" />}<strong>{esempio(oggetto)}</strong>{'\n\n'}{esempio(testo)}{testo.includes('{link}') ? '' : '\n\nI tuoi biglietti: https://…/biglietti/…'}</div></div>
+        )}
+        {sezEb === 'biglietto' && (
         <div className="bt-graf-anteprima">
           <strong className="piccolo">Anteprima del biglietto</strong>
           <Biglietto g={g} evento={b.titolo} spettacolo={s0?.titolo || 'Spettacolo'} inizio={s0?.inizio} nome="Mario Rossi" allievo={s0?.con_allievi ? 'Sofia Rossi' : null}
                      numero={1} di={2} codice="AB12CD34EF" url="https://esempio/ingresso?b=AB12CD34EF" />
         </div>
+        )}
       </div>
     </section>
   );
@@ -1530,8 +1587,6 @@ export default function Biglietteria({ palestraId, tutte, b, spettacoli, allievi
 
       {scheda === 'allievi' && (
         <>
-          <p className="piccolo muto">Il pubblico sceglie spettacolo → gruppo → allievo (vede solo nome e iniziale del cognome) e, se nell&apos;evento è
-            attivo, conferma con la data di nascita dell&apos;allievo (si toglie nella scheda Eventi, evento per evento). Ogni allievo ha i suoi posti fino al giorno &quot;posti liberi a tutti&quot; (scheda Spettacoli): da lì in poi chiunque prenota quelli rimasti.</p>
           {spettacoli.some((s) => s.con_allievi)
             ? <Allievi b={b} spettacoli={spettacoli} allievi={allievi} prenotati={prenotati} onFatto={aggiorna} />
             : <div className="vuoto">Nessuno spettacolo con elenco allievi.</div>}
@@ -1541,32 +1596,37 @@ export default function Biglietteria({ palestraId, tutte, b, spettacoli, allievi
       {scheda === 'grafica' && <EmailEBiglietto key={b.id} b={b} spettacoli={spettacoli} onFatto={aggiorna} />}
 
       {scheda === 'impostazioni' && imp && (
-        <section className="pannello">
-          <div className="bt-campi">
-            <div className="bt-largo bt-locandine">
-              <Immagine url={imp.locandina_url} cartella="biglietteria" etichetta="Locandina (pagina di benvenuto, computer)" onChange={(url) => setImp({ ...imp, locandina_url: url })} />
-              <Immagine url={imp.locandina_mobile_url} cartella="biglietteria" etichetta="Locandina per il telefono (facoltativa, verticale)" onChange={(url) => setImp({ ...imp, locandina_mobile_url: url })} />
-              <p className="piccolo muto">Chi apre il link vede prima la locandina a tutto schermo: toccandola si apre la prenotazione. Senza quella del telefono, sul telefono si vede la stessa.
-                Ricordati di premere «Salva».</p>
+        <section className="pannello bt-imp">
+          <div className="bt-imp-col">
+            <h3 className="bt-imp-tit">Pagina di prenotazione</h3>
+            <div className="campo"><label htmlFor="bi-t">Titolo</label><input id="bi-t" value={imp.titolo} onChange={(e) => setImp({ ...imp, titolo: e.target.value })} /></div>
+            <div className="campo"><label htmlFor="bi-s">Testo in cima alla pagina (regole)</label><textarea id="bi-s" rows={4} value={imp.sottotitolo} onChange={(e) => setImp({ ...imp, sottotitolo: e.target.value })} /></div>
+            <div className="bt-locandine">
+              <Immagine url={imp.locandina_url} cartella="biglietteria" etichetta="Locandina (computer)" onChange={(url) => setImp({ ...imp, locandina_url: url })} />
+              <Immagine url={imp.locandina_mobile_url} cartella="biglietteria" etichetta="Locandina telefono (facoltativa)" onChange={(url) => setImp({ ...imp, locandina_mobile_url: url })} />
             </div>
-            <div className="campo bt-largo"><label htmlFor="bi-t">Titolo</label><input id="bi-t" value={imp.titolo} onChange={(e) => setImp({ ...imp, titolo: e.target.value })} /></div>
-            <div className="campo bt-largo"><label htmlFor="bi-s">Testo in cima alla pagina (regole)</label><textarea id="bi-s" rows={5} value={imp.sottotitolo} onChange={(e) => setImp({ ...imp, sottotitolo: e.target.value })} /></div>
-            <div className="campo bt-largo"><label htmlFor="bi-l">Link di pagamento (es. il link Satispay della scuola)</label>
+            <p className="piccolo muto">Chi apre il link vede prima la locandina a tutto schermo; toccandola si apre la prenotazione. Senza quella del telefono, sul telefono si vede la stessa.</p>
+          </div>
+          <div className="bt-imp-col">
+            <h3 className="bt-imp-tit">Pagamento</h3>
+            <div className="campo"><label htmlFor="bi-l">Link di pagamento (es. Satispay della scuola)</label>
               <input id="bi-l" value={imp.link_pagamento} onChange={(e) => setImp({ ...imp, link_pagamento: e.target.value })} placeholder="https://…" /></div>
-            <div className="campo bt-largo"><label htmlFor="bi-i">Istruzioni per il pagamento</label>
+            <div className="campo"><label htmlFor="bi-i">Istruzioni per il pagamento</label>
               <textarea id="bi-i" rows={3} value={imp.istruzioni_pagamento} onChange={(e) => setImp({ ...imp, istruzioni_pagamento: e.target.value })}
                         placeholder="es. Paga con Satispay alla scuola Ritmo Metropolitano e scrivi il codice nel messaggio." /></div>
-            <label className="spunta bt-largo"><input type="checkbox" checked={!!imp.scadenza_attiva} onChange={(e) => setImp({ ...imp, scadenza_attiva: e.target.checked })} />
-              <span>Le prenotazioni non pagate scadono dopo i giorni qui sotto (i posti tornano liberi). Se la togli restano tenute finché le confermi o le annulli tu.
-                Gli eventi gratuiti sono sempre confermati subito.</span></label>
-            <div className="campo"><label htmlFor="bi-g">Giorni lavorativi per pagare (scade alle 23:59 dell&apos;ultimo; sabati, domeniche e festivi non contano)</label>
-              <input id="bi-g" inputMode="numeric" disabled={!imp.scadenza_attiva} value={imp.giorni_per_pagare} onChange={(e) => setImp({ ...imp, giorni_per_pagare: e.target.value })} /></div>
-            <label className="spunta bt-largo"><input type="checkbox" checked={!!imp.paga_in_segreteria} onChange={(e) => setImp({ ...imp, paga_in_segreteria: e.target.checked })} />
-              <span>Si può pagare anche in segreteria (nel promemoria: «oppure passa in segreteria a saldare la prenotazione entro …, oltre la prenotazione decade»)</span></label>
+            <div className="bt-imp-scad">
+              <label className="spunta"><input type="checkbox" checked={!!imp.scadenza_attiva} onChange={(e) => setImp({ ...imp, scadenza_attiva: e.target.checked })} />
+                <span>Le prenotazioni non pagate scadono dopo</span></label>
+              <input aria-label="Giorni lavorativi per pagare" className="bt-imp-giorni" inputMode="numeric" disabled={!imp.scadenza_attiva} value={imp.giorni_per_pagare} onChange={(e) => setImp({ ...imp, giorni_per_pagare: e.target.value })} />
+              <span>giorni lavorativi</span>
+              <span className="piccolo muto bt-imp-nota">Scade alle 23:59 dell&apos;ultimo giorno (sabati, domeniche e festivi non contano) e i posti tornano liberi. Senza spunta restano tenute finché le confermi o annulli. Gli eventi gratuiti sono confermati subito.</span>
+            </div>
+            <label className="spunta"><input type="checkbox" checked={!!imp.paga_in_segreteria} onChange={(e) => setImp({ ...imp, paga_in_segreteria: e.target.checked })} />
+              <span>Si può pagare anche in segreteria <span className="piccolo muto">(il promemoria lo dice)</span></span></label>
             <label className="spunta"><input type="checkbox" checked={!!imp.stripe} disabled={!stripe && !imp.stripe} onChange={(e) => setImp({ ...imp, stripe: e.target.checked })} />
-              <span>Pagamento anche con carta (Stripe): confermato da solo, biglietti subito{!stripe ? ' — Stripe non è attivo sul sito' : ''}</span></label>
+              <span>Pagamento anche con carta (Stripe): confermato da solo, biglietti subito{!stripe ? <span className="piccolo muto"> — Stripe non è attivo sul sito</span> : ''}</span></label>
           </div>
-          <div className="azioni"><button type="button" className="btn btn-primario" onClick={salvaImp}>Salva</button>{esitoImp && <span className="piccolo">{esitoImp}</span>}</div>
+          <div className="azioni bt-imp-salva"><button type="button" className="btn btn-primario" onClick={salvaImp}>Salva</button>{esitoImp && <span className="piccolo">{esitoImp}</span>}</div>
         </section>
       )}
     </main>

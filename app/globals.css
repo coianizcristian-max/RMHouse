@@ -5741,3 +5741,58 @@ body:has(.sportello) .bottone-rapide { display: none; }
 .gi-freccia-giu-destra { bottom: 10px; right: 18px; transform: rotate(90deg); --gi-d: rotate(90deg); }
 .gi-freccia-su-destra { top: 6px; right: 14px; transform: rotate(-90deg); --gi-d: rotate(-90deg); }
 @keyframes gi-salta { 0%, 100% { transform: var(--gi-d) translateX(0); } 50% { transform: var(--gi-d) translateX(12px); } }
+
+/* 260 — Elenco allievi: prima gli allievi, un evento alla volta, caricamento e spiegazioni a scomparsa */
+.bt-al-testa { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 4px 0 10px; }
+.bt-al-eventi { display: flex; flex-wrap: wrap; gap: 6px; }
+.bt-al-eventi button { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--linea); background: var(--bianco); color: var(--testo); border-radius: 999px;
+  padding: 6px 12px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.bt-al-eventi button .bt-sp-pallino { background: var(--colore-evento); }
+.bt-al-eventi button[aria-pressed="true"] { border-color: var(--colore-evento); box-shadow: inset 0 0 0 1px var(--colore-evento); background: var(--carta); }
+.bt-al-n { font-size: 12px; background: var(--carta); border-radius: 999px; padding: 1px 7px; color: var(--testo-2, #666); }
+.bt-al-comandi { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.bt-al-info { border: 1px solid var(--linea); border-radius: 12px; background: var(--carta); padding: 10px 14px; margin-bottom: 10px; }
+.bt-al-info p { margin: 0 0 6px; } .bt-al-info p:last-child { margin: 0; }
+.bt-carica-testa { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.bt-carica-testa h3 { margin: 0; }
+.bt-carica { margin-bottom: 12px; }
+.bt-al-esito { margin: 0 0 10px; }
+.bt-al-sez-testa { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.bt-al-sez-testa h3 { margin: 0; }
+.bt-al-sez-testa .bt-piu { margin: 0; }
+.bt-al-sez-testa .bt-nuovo-allievo { flex-basis: 100%; }
+.bt-al-sez .bt-posti-riep { margin: 8px 0 4px; }
+.bt-al-elenco .bt-elenco-barra { position: sticky; top: 0; z-index: 2; background: var(--bianco); padding: 6px 0; }
+.bt-al-conta { margin-left: auto; }
+.bt-al-sez .bt-allievi { max-height: 65vh; }
+@media (max-width: 640px) {
+  .bt-al-comandi { margin-left: 0; width: 100%; }
+  .bt-al-comandi .btn { flex: 1; }
+  .bt-al-eventi { width: 100%; flex-wrap: nowrap; overflow-x: auto; }
+  .bt-al-eventi button { flex: none; }
+  .bt-al-conta { margin-left: 0; }
+}
+/* 260 — Pagamento e testi su due colonne */
+.bt-imp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 28px; align-items: start; }
+.bt-imp-col { display: grid; gap: 10px; align-content: start; }
+.bt-imp-col .campo { margin: 0; }
+.bt-imp-tit { margin: 0; font-size: 15px; text-transform: uppercase; letter-spacing: .04em; color: var(--testo-2, #666); }
+.bt-imp .bt-locandine { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.bt-imp-scad { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.bt-imp-scad .spunta { margin: 0; }
+.bt-imp-giorni { width: 64px; min-height: 36px; text-align: center; border: 1.5px solid var(--linea); border-radius: 8px; font: inherit; background: var(--bianco); color: var(--testo); }
+.bt-imp-nota { flex-basis: 100%; }
+.bt-imp-salva { grid-column: 1 / -1; position: sticky; bottom: 0; background: var(--bianco); padding: 10px 0 4px; margin: 6px 0 0; border-top: 1px solid var(--linea); }
+@media (max-width: 760px) { .bt-imp { grid-template-columns: 1fr; gap: 18px; } .bt-imp .bt-locandine { grid-template-columns: 1fr; } }
+/* 260 — Email e biglietto: una sezione alla volta */
+.bt-eb-schede { margin: -4px -4px 12px; border-radius: 10px; }
+.bt-graf.bt-graf-solo { grid-template-columns: minmax(0, 1fr) !important; }
+.bt-eb-sotto { margin: 4px 0 0; font-size: 15px; }
+.bt-graf-anteprima { position: sticky; top: 10px; align-self: start; }
+@media (max-width: 640px) {
+  .bt-al-eventi button { max-width: 78vw; }
+  .bt-al-eventi button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bt-tessera { flex-basis: 64%; padding: 8px 10px; font-size: 13px; gap: 1px; }
+  .bt-tessera strong { font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .bt .bt-testa h1 { font-size: 24px; }
+}
