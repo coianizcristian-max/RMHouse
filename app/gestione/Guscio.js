@@ -10,6 +10,8 @@ import { supabaseBrowser } from '@/lib/supabase/browser';
 import { AREE, areaDi } from '@/lib/menu';
 import AzioniRapide from './AzioniRapide';
 import GuidaArrivo from './GuidaArrivo';
+import VoceInstalla from '../VoceInstalla';
+import ChiediNotifiche from '../area/ChiediNotifiche';
 
 const ICONE = {
   oggi: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M8 3v4M16 3v4M3 10h18" /></>,
@@ -210,6 +212,7 @@ export default function Guscio({ gestione, nome, ruolo, palestraId, funzioni = {
           <button type="button" className="ct-chiudi" onClick={() => setCassetto(false)} aria-label="Chiudi il menù"><Icona nome="chiudi" /></button>
         </div>
         <div className="cassetto-corpo">
+          {!areaAperta && <VoceInstalla scope="/gestione/" nome="Installa l'app RM Gestione" icona="/icona-gestione-192.png" className="cassetto-installa" onApri={() => setCassetto(false)} />}
           {!areaAperta ? (
             <ul className="cassetto-aree">
               {aree.map((a) => (
@@ -293,6 +296,8 @@ export default function Guscio({ gestione, nome, ruolo, palestraId, funzioni = {
           ) : children}
         </main>
         {gestione && <AzioniRapide palestraId={palestraId} />}
+        <ChiediNotifiche scope="/gestione/" rpc="registra_push_staff" chiave="rm-chiedi-notifiche-staff" dove="Gestione → Notifiche"
+                         testo="Ti avvisiamo delle cose da seguire: nuove iscrizioni, richieste dall'app, pagamenti e avvisi della scuola. Scegli quali in Gestione → Notifiche." />
       </div>
     </div>
   );

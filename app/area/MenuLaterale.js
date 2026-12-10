@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/browser';
+import VoceInstalla from '../VoceInstalla';
 
 const I = (d) => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
 const ICONE = {
@@ -76,6 +77,8 @@ export default function MenuLaterale({ aperto, chiudi, esci }) {
             <button key={k} type="button" aria-pressed={tema === k} onClick={() => cambiaTema(k)}>{t}</button>
           ))}
         </div>
+
+        <VoceInstalla className="cl-installa" onApri={chiudi} />
 
         <ul className="cl-voci">
           {voce('/area', 'Lezioni', 'lezioni')}

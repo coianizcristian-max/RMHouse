@@ -9,10 +9,11 @@ import { pushSupportato, registrazione, iscriviPush, spenteAMano } from '@/lib/p
 // "Più tardi" rimanda di una settimana; dopo tre "più tardi" non lo chiediamo più (resta il pulsante in "Io").
 const CHIAVE = 'rm-chiedi-notifiche';
 const SETTIMANA = 7 * 24 * 3600 * 1000;
-const leggi = () => { try { return JSON.parse(localStorage.getItem(CHIAVE) || '{}'); } catch { return {}; } };
-const scrivi = (v) => { try { localStorage.setItem(CHIAVE, JSON.stringify(v)); } catch { /* niente */ } };
 
-export default function ChiediNotifiche() {
+export default function ChiediNotifiche({ scope = '/area/', rpc = 'registra_push', chiave = CHIAVE, dove = '«Io»',
+  testo = 'Ti ricordiamo la lezione la sera prima, ti avvisiamo se viene annullata e quando abbonamento o certificato stanno per scadere.' }) {
+  const leggi = () => { try { return JSON.parse(localStorage.getItem(chiave) || '{}'); } catch { return {}; } };
+  const scrivi = (v) => { try { localStorage.setItem(chiave, JSON.stringify(v)); } catch { /* niente */ } };
   const path = usePathname();
   const [aperto, setAperto] = useState(false);
   const [fase, setFase] = useState('chiedi');   // chiedi | lavoro | fatto | bloccate
@@ -22,12 +23,12 @@ export default function ChiediNotifiche() {
     let finito = false; let timer;
     (async () => {
       try {
-        const reg = await registrazione();
+        const reg = await registrazione(scope);
         const sub = await reg.pushManager.getSubscription();
         if (finito || spenteAMano()) return;
         // permesso già dato: ricolleghiamo SEMPRE il telefono all'account entrato adesso (stesso telefono, account
         // diverso = le notifiche devono seguire chi è dentro, non chi c'era prima); se non c'era, come prima
-        if (Notification.permission === 'granted') { await iscriviPush().catch(() => null); return; }
+        if (Notification.permission === 'granted') { await iscriviPush(scope, rpc).catch(() => null); return; }
         if (sub) return;
         if (Notification.permission === 'denied') return;
         const s = leggi();
@@ -55,13 +56,13 @@ export default function ChiediNotifiche() {
     try {
       const permesso = await Notification.requestPermission();
       if (permesso !== 'granted') { setFase('bloccate'); scrivi({ no: 3 }); return; }
-      await iscriviPush();
+      await iscriviPush(scope, rpc);
       setFase('fatto');
       setTimeout(() => setAperto(false), 1800);
     } catch { setFase('chiedi'); piuTardi(); }
   }
 
-  if (!aperto || path.startsWith('/area/accedi') || path.startsWith('/area/pass')) return null;
+  if (!aperto || path.startsWith('/area/accedi') || path.startsWith('/area/pass') || path.startsWith('/gestione/biglietteria/ingresso')) return null;
 
   return (
     <div className="cn-sfondo" onClick={fase === 'chiedi' ? piuTardi : () => setAperto(false)}>
@@ -70,14 +71,14 @@ export default function ChiediNotifiche() {
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>
         </span>
         {fase === 'fatto' ? (
-          <><strong>Fatto!</strong><p>Le notifiche sono attive su questo telefono. Puoi sceglierle o spegnerle quando vuoi da «Io».</p></>
+          <><strong>Fatto!</strong><p>Le notifiche sono attive su questo telefono. Puoi sceglierle o spegnerle quando vuoi da {dove}.</p></>
         ) : fase === 'bloccate' ? (
-          <><strong>Va bene, niente notifiche</strong><p>Se cambi idea le trovi in «Io» (prima vanno riabilitate nelle impostazioni del telefono).</p>
+          <><strong>Va bene, niente notifiche</strong><p>Se cambi idea le trovi in {dove} (prima vanno riabilitate nelle impostazioni del telefono).</p>
             <button type="button" className="btn btn-grande" onClick={() => setAperto(false)}>Chiudi</button></>
         ) : (
           <>
             <strong>Vuoi ricevere le notifiche?</strong>
-            <p>Ti ricordiamo la lezione la sera prima, ti avvisiamo se viene annullata e quando abbonamento o certificato stanno per scadere.</p>
+            <p>{testo}</p>
             <button type="button" className="btn btn-primario btn-grande" onClick={si} disabled={fase === 'lavoro'}>
               {fase === 'lavoro' ? 'Un attimo…' : 'Sì, attiva'}
             </button>

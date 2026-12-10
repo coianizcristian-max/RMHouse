@@ -5716,3 +5716,28 @@ body:has(.sportello) .bottone-rapide { display: none; }
 .bt-chip.verde { border-color: #9fd3b0; background: #eaf6ee; color: #1f7a3d; }
 .bt-chip.blu { border-color: #a9c4ef; background: #edf3fd; color: #1d4f9c; }
 .bt-chip-sep { flex-basis: 100%; height: 0; }
+
+/* 259 — «Installa l'app» nel menù e guida a passi */
+.voce-installa { display: flex; align-items: center; gap: 12px; width: 100%; margin: 8px 0 10px; padding: 12px 14px; border: 1.5px solid var(--rosso); border-radius: 14px;
+  background: var(--rosso-tenue); color: var(--nero); font: inherit; font-weight: 700; font-size: 16px; text-align: left; cursor: pointer; }
+.voce-installa img { border-radius: 6px; flex: none; }
+.voce-installa span:nth-of-type(1) { flex: 1; }
+.vi-badge { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--rosso); }
+.gi-sfondo { position: fixed; inset: 0; z-index: 200; background: rgba(0, 0, 0, .55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.gi-foglio { width: 100%; max-width: 440px; max-height: calc(100vh - 120px); overflow: auto; background: var(--bianco); color: var(--testo); border-radius: 20px; padding: 20px; display: grid; gap: 14px; box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+.gi-testa { display: flex; gap: 12px; align-items: center; }
+.gi-testa img { border-radius: 10px; }
+.gi-testa > span { display: grid; gap: 2px; }
+.gi-testa strong { font-size: 18px; color: var(--nero); }
+.gi-passi { margin: 0; padding-left: 0; list-style: none; counter-reset: gi; display: grid; gap: 10px; }
+.gi-passi li { counter-increment: gi; display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: start; font-size: 16px; line-height: 1.45; }
+.gi-passi li::before { content: counter(gi); width: 28px; height: 28px; border-radius: 50%; background: var(--rosso); color: #fff; font-weight: 800; display: grid; place-items: center; font-size: 14px; }
+.gi-simbolo { display: inline-block; vertical-align: -5px; color: #0a84ff; }
+.gi-puntini { color: var(--nero); font-weight: 900; font-size: 20px; vertical-align: -2px; }
+.gi-link { display: flex; gap: 8px; }
+.gi-link input { flex: 1; min-width: 0; min-height: 38px; padding: 0 10px; border: 1.5px solid var(--linea); border-radius: 10px; font: inherit; font-size: 14px; background: var(--carta); color: var(--testo); }
+.gi-freccia { position: fixed; z-index: 201; color: #fff; font-size: 54px; line-height: 1; text-shadow: 0 2px 10px rgba(0,0,0,.5); animation: gi-salta 1s ease-in-out infinite; pointer-events: none; }
+.gi-freccia-giu { bottom: 10px; left: 50%; transform: translateX(-50%) rotate(90deg); --gi-d: translateX(-50%) rotate(90deg); }
+.gi-freccia-giu-destra { bottom: 10px; right: 18px; transform: rotate(90deg); --gi-d: rotate(90deg); }
+.gi-freccia-su-destra { top: 6px; right: 14px; transform: rotate(-90deg); --gi-d: rotate(-90deg); }
+@keyframes gi-salta { 0%, 100% { transform: var(--gi-d) translateX(0); } 50% { transform: var(--gi-d) translateX(12px); } }
