@@ -1321,11 +1321,11 @@ function EmailFerme({ b, giro }) {
   // riga sempre visibile: quante email partite, consegnate, in coda
   const riassunto = stato && stato.totale > 0 && (
     <p className="bt-email-stato piccolo">
-      <strong>Email agli iscritti:</strong> {stato.totale} in tutto · <b className="verde">{stato.consegnate} consegnate</b>
+      <strong>Email agli iscritti:</strong> {stato.totale} in tutto · <b className="verde">{stato.consegnate} {stato.consegnate === 1 ? 'consegnata' : 'consegnate'}</b>
       {stato.spedite ? ` · ${stato.spedite} spedite (consegna in verifica)` : ''}
       {stato.in_coda ? <> · <b className="arancio">{stato.in_coda} in coda</b></> : ''}
-      {stato.errori ? <> · <b className="rosso">{stato.errori} non riuscite</b></> : ''}
-      {stato.non_consegnate ? <> · <b className="rosso">{stato.non_consegnate} non consegnate</b></> : ''}
+      {stato.errori ? <> · <b className="rosso">{stato.errori} non {stato.errori === 1 ? 'riuscita' : 'riuscite'}</b></> : ''}
+      {stato.non_consegnate ? <> · <b className="rosso">{stato.non_consegnate} non {stato.non_consegnate === 1 ? 'consegnata' : 'consegnate'}</b></> : ''}
       {!stato.in_coda && !stato.errori && !stato.non_consegnate ? ' · ✓ nessuna email ferma' : ''}
       {' '}<button type="button" className="link-btn piccolo" onClick={carica}>aggiorna</button>
     </p>
@@ -1345,7 +1345,7 @@ function EmailFerme({ b, giro }) {
   return (
     <div className={`bt-email-ferme${errori || nonConsegnate ? ' con-errori' : ''}`} role="status">
       {riassunto}
-      <p><strong>⚠ {righe.length - nonConsegnate > 0 ? `${righe.length - nonConsegnate} email non ancora partite` : ''}{righe.length - nonConsegnate > 0 && nonConsegnate ? ' · ' : ''}{nonConsegnate ? `${nonConsegnate} non consegnate` : ''}</strong>
+      <p><strong>⚠ {righe.length - nonConsegnate > 0 ? `${righe.length - nonConsegnate} email non ancora ${righe.length - nonConsegnate === 1 ? 'partita' : 'partite'}` : ''}{righe.length - nonConsegnate > 0 && nonConsegnate ? ' · ' : ''}{nonConsegnate ? `${nonConsegnate} non ${nonConsegnate === 1 ? 'consegnata' : 'consegnate'}` : ''}</strong>
         {errori ? ` · ${errori} non riuscite` : ''}{rimandate ? ` · ${rimandate} rimandate (limite di invio raggiunto)` : ''}{riprovano ? ` · ${riprovano} in attesa di un nuovo tentativo` : ''}
         {' '}<button type="button" className="link-btn piccolo" onClick={() => setAperte((x) => !x)}>{aperte ? 'nascondi' : 'vedi quali'}</button>
         {(errori > 0 || riprovano > 0) && <> <button type="button" className="btn btn-piccolo" onClick={() => riprova()}>Rispedisci adesso</button></>}
@@ -1359,15 +1359,40 @@ function EmailFerme({ b, giro }) {
             <li key={r.id}>
               <span><strong>{r.codice}</strong> · {TIPI_EMAIL[r.tipo] || r.tipo} · {r.destinatario}</span>
               <span className="piccolo">
-                {r.stato === 'non_consegnata' ? <b className="rosso">non consegnata · {SPIEGA_CONSEGNA[(r.errore || '').replace('consegna: ', '')] || r.errore} · correggi l&apos;email con «Modifica» e premi «Rimanda email»</b> : r.stato === 'errore' ? <b className="rosso">non riuscita</b> : futura(r) ? `${LIMITE_RE.test(r.errore || '') ? 'parte' : `tentativo ${r.tentativi + 1} di 3`} ${quandoBreve(r.programmato_per)}` : 'in partenza'}
+                {r.stato === 'non_consegnata' ? <b className="rosso">non consegnata · {SPIEGA_CONSEGNA[(r.errore || '').replace('consegna: ', '')] || r.errore}</b> : r.stato === 'errore' ? <b className="rosso">non riuscita</b> : futura(r) ? `${LIMITE_RE.test(r.errore || '') ? 'parte' : `tentativo ${r.tentativi + 1} di 3`} ${quandoBreve(r.programmato_per)}` : 'in partenza'}
                 {r.errore && r.stato !== 'non_consegnata' ? ` · ${spiegaErrore(r.errore)}` : ''}
                 {r.stato !== 'non_consegnata' && (r.stato === 'errore' || futura(r)) && <> <button type="button" className="link-btn piccolo" onClick={() => riprova(r.id)}>rispedisci</button></>}
               </span>
+              {r.stato === 'non_consegnata' && <CorreggiEmail r={r} onFatto={(m) => { setEsito(m); carica(); }} />}
             </li>
           ))}
         </ul>
       )}
     </div>
+  );
+}
+
+// email rimbalzata (indirizzo sbagliato): si corregge qui e riparte subito, senza cercare la prenotazione
+function CorreggiEmail({ r, onFatto }) {
+  const [email, setEmail] = useState(r.destinatario || '');
+  const [invio, setInvio] = useState(false);
+  const [errore, setErrore] = useState('');
+  const sospetta = /@(gmial|gmai|gamil|gnail|gmail\.co|hotmial|hotmal|yaho|libero\.ti|alice\.ti)\b|\.(con|cm|ocm|ti)$/i.test(r.destinatario || '');
+  async function vai() {
+    setErrore(''); setInvio(true);
+    const { data, error } = await supabaseBrowser().rpc('biglietteria_correggi_email', { p_prenotazione: r.prenotazione_id, p_email: email });
+    setInvio(false);
+    if (error) { setErrore(/email_non_valida/.test(error.message) ? 'Email non valida.' : /correggi_email/.test(error.message) ? 'Manca la query 203 su Supabase.' : `Non riuscito: ${error.message}`); return; }
+    onFatto(`Email corretta in ${email.trim().toLowerCase()} · ${data === 'promemoria' ? 'promemoria di pagamento' : 'biglietti'} in partenza ✓`);
+  }
+  return (
+    <span className="bt-correggi-email">
+      <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-label={`Email corretta per ${r.codice}`} />
+      <button type="button" className="btn btn-primario btn-piccolo" disabled={invio || !email.trim() || email.trim().toLowerCase() === (r.destinatario || '').toLowerCase()} onClick={vai}>
+        {invio ? 'Un attimo…' : 'Correggi e rispedisci'}</button>
+      {sospetta && <span className="piccolo">l&apos;indirizzo sembra scritto male: controlla dopo la @</span>}
+      {errore && <span className="piccolo rosso">{errore}</span>}
+    </span>
   );
 }
 
