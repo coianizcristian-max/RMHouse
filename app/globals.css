@@ -5800,3 +5800,5 @@ body:has(.sportello) .bottone-rapide { display: none; }
 .bt-correggi-email { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
 .bt-correggi-email input { flex: 1 1 220px; min-width: 0; min-height: 38px; padding: 0 10px; border: 1.5px solid var(--linea); border-radius: 10px; font: inherit; font-size: 15px; background: var(--bianco); color: var(--testo); }
 .bt-email-elenco li { display: grid; gap: 2px; }
+/* 263 — avviso: posti riservati oltre la capienza */
+.bt-sfora { flex-basis: 100%; color: #a4161a; background: #fdecee; border: 1px solid #f1a7ae; border-radius: 10px; padding: 6px 10px; font-weight: 600; }
