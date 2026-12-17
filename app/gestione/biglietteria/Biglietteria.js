@@ -1564,21 +1564,42 @@ export default function Biglietteria({ palestraId, tutte, b, spettacoli, allievi
           <button key={r.spettacolo_id} type="button" className="bt-tessera bt-tessera-clic" title="Apri l'evento" onClick={() => { setScheda('spettacoli'); setDaAprire((x) => ({ id: r.spettacolo_id, n: (x?.n || 0) + 1 })); }}>
             <strong>{r.titolo}</strong>
             {(() => {
-              // con «gli allievi occupano posti della capienza» i posti per il pubblico sono capienza − allievi in elenco
+              // conti della sala, una riga per voce: capienza − allievi in scena − prenotati = liberi;
+              // sotto, i posti che gli allievi possono ancora prenotare (non occupano ancora, ma potrebbero mancare)
               const sp = spettacoli.find((x) => x.id === r.spettacolo_id);
-              // in scena = allievi con almeno 1 posto (chi ha 0 posti non fa l'evento)
-              const inScena = allievi.filter((a) => a.spettacolo_id === r.spettacolo_id && a.posti !== 0).length;
-              const conAl = sp?.capienza_con_allievi && r.capienza != null && inScena > 0;
-              const pubblico = r.capienza != null ? Math.max(r.capienza - (conAl ? inScena : 0), 0) : null;
-              const liberi = pubblico != null ? Math.max(pubblico - r.posti_confermati - (r.posti_in_attesa || 0), 0) : null;
+              const base = sp?.posti_per_allievo || 0;
+              const inScenaL = allievi.filter((a) => a.spettacolo_id === r.spettacolo_id && a.posti !== 0);   // chi ha 0 posti non fa l'evento
+              const inScena = inScenaL.length;
+              const conAl = !!sp?.capienza_con_allievi && inScena > 0;
+              const prenotatiTot = r.posti_confermati + (r.posti_in_attesa || 0);
+              const liberi = r.capienza != null ? r.capienza - (conAl ? inScena : 0) - prenotatiTot : null;
+              const potenziali = sp?.con_allievi ? inScenaL.reduce((n, a) => n + Math.max((a.posti ?? base) - (prenotati[a.id] || 0), 0), 0) : 0;
+              const mancano = liberi != null ? potenziali - Math.max(liberi, 0) : 0;
+              const pieno = r.capienza ? Math.min(100, Math.round(((r.capienza - Math.max(liberi ?? 0, 0)) / r.capienza) * 100)) : 0;
               return (
-                <>
-                  <span>{r.posti_confermati}{pubblico != null ? ` / ${pubblico}` : ''} posti confermati{r.posti_in_attesa ? ` · ${r.posti_in_attesa} da pagare` : ''}</span>
-                  {liberi != null && <span className="piccolo"><b>{liberi} liberi</b>{conAl ? ` · sala ${r.capienza} − ${inScena} allievi in scena = ${pubblico} per il pubblico` : ''}</span>}
-                </>
+                <span className="bt-conti">
+                  {r.capienza != null && <span className="bt-conto"><span>Capienza sala</span><b>{r.capienza}</b></span>}
+                  {inScena > 0 && <span className="bt-conto"><span>Allievi in scena{conAl ? '' : <span className="muto"> (non occupano posti)</span>}</span><b>{conAl ? '− ' : ''}{inScena}</b></span>}
+                  <span className="bt-conto"><span>Prenotati{r.posti_in_attesa ? <span className="muto"> ({r.posti_in_attesa} da pagare)</span> : ''}</span><b>{r.capienza != null ? '− ' : ''}{prenotatiTot}</b></span>
+                  {liberi != null && (
+                    <>
+                      <span className={`bt-conto bt-conto-liberi${liberi <= 0 ? ' rosso' : ''}`}><span>Posti liberi</span><b>{Math.max(liberi, 0)} / {r.capienza}</b></span>
+                      <span className="bt-barra" aria-hidden="true"><span style={{ width: `${pieno}%` }} /></span>
+                      {liberi < 0 && <span className="bt-conto-avviso">⚠ {-liberi} persone oltre la capienza</span>}
+                    </>
+                  )}
+                  {potenziali > 0 && (
+                    <span className={`bt-conto bt-conto-pot${mancano > 0 ? ' rosso' : ''}`}>
+                      <span>Ancora prenotabili dagli allievi</span><b>{potenziali}</b>
+                    </span>
+                  )}
+                  {potenziali > 0 && liberi != null && (mancano > 0
+                    ? <span className="bt-conto-avviso">⚠ se prenotano tutti mancano {mancano} posti</span>
+                    : <span className="bt-conto-ok">✓ c&apos;è posto anche se prenotano tutti</span>)}
+                </span>
               );
             })()}
-            <span className="piccolo">{r.allievi ? `${r.allievi} allievi in elenco (${allievi.filter((a) => a.spettacolo_id === r.spettacolo_id && a.posti !== 0).length} in scena) · ` : ''}{r.pizze ? `${r.pizze} extra ordinati · ` : ''}incassato {euro(r.incassato_cent)}{r.da_incassare_cent ? ` · attesi ${euro(r.da_incassare_cent)}` : ''}{r.ingresso_cent ? ` · all'ingresso ${euro(r.ingresso_cent)}` : ''}{r.evento_cent ? ` · durante l'evento ${euro(r.evento_cent)} (non incassati dalla scuola)` : ''}</span>
+            <span className="piccolo">{r.allievi ? `${r.allievi} allievi in elenco · ` : ''}{r.pizze ? `${r.pizze} extra ordinati · ` : ''}incassato {euro(r.incassato_cent)}{r.da_incassare_cent ? ` · attesi ${euro(r.da_incassare_cent)}` : ''}{r.ingresso_cent ? ` · all'ingresso ${euro(r.ingresso_cent)}` : ''}{r.evento_cent ? ` · durante l'evento ${euro(r.evento_cent)} (non incassati dalla scuola)` : ''}</span>
             {r.entrati > 0 && <span className="piccolo">entrati {r.entrati}</span>}
             <span className="bt-tessera-apri piccolo">apri l&apos;evento ›</span>
           </button>
