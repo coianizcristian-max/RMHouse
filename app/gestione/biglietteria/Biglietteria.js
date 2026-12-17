@@ -263,7 +263,8 @@ function Spettacolo({ s, nPren, nAllievi = 0, aperto = false, apri = 0, altri = 
                   </select></div>
                 <label className="spunta c6 bt-sp-spunta"><input type="checkbox" checked={v.chiedi_nascita} onChange={set('chiedi_nascita')} /><span>conferma con la data di nascita</span></label>
                 <label className="spunta c6 bt-sp-spunta"><input type="checkbox" checked={v.capienza_con_allievi} onChange={set('capienza_con_allievi')} />
-                  <span>gli allievi{nAllievi ? ` (${nAllievi})` : ''} occupano posti della capienza</span></label>
+                  <span>gli allievi{nAllievi ? ` (${nAllievi})` : ''} occupano posti della capienza
+                    {v.capienza_con_allievi && v.capienza !== '' && nAllievi > 0 && <span className="piccolo muto"> → posti per il pubblico: {v.capienza} − {nAllievi} = <b>{Math.max(Number(v.capienza) - nAllievi, 0)}</b></span>}</span></label>
                 <label className="spunta c8 bt-sp-spunta"><input type="checkbox" checked={v.biglietti_extra} onChange={set('biglietti_extra')} />
                   <span>oltre ai posti inclusi (gratuiti) si possono prendere <strong>altri biglietti a pagamento</strong> (tariffe in «Biglietti e pagamento»)</span></label>
                 {v.biglietti_extra && <div className="campo c4"><label>Al massimo in più per allievo</label>
@@ -1559,7 +1560,19 @@ export default function Biglietteria({ palestraId, tutte, b, spettacoli, allievi
         {riepilogo.map((r) => (
           <button key={r.spettacolo_id} type="button" className="bt-tessera bt-tessera-clic" title="Apri l'evento" onClick={() => { setScheda('spettacoli'); setDaAprire((x) => ({ id: r.spettacolo_id, n: (x?.n || 0) + 1 })); }}>
             <strong>{r.titolo}</strong>
-            <span>{r.posti_confermati}{r.capienza != null ? ` / ${r.capienza}` : ''} posti confermati{r.posti_in_attesa ? ` · ${r.posti_in_attesa} da pagare` : ''}</span>
+            {(() => {
+              // con «gli allievi occupano posti della capienza» i posti per il pubblico sono capienza − allievi in elenco
+              const sp = spettacoli.find((x) => x.id === r.spettacolo_id);
+              const conAl = sp?.capienza_con_allievi && r.capienza != null && r.allievi > 0;
+              const pubblico = r.capienza != null ? Math.max(r.capienza - (conAl ? r.allievi : 0), 0) : null;
+              const liberi = pubblico != null ? Math.max(pubblico - r.posti_confermati - (r.posti_in_attesa || 0), 0) : null;
+              return (
+                <>
+                  <span>{r.posti_confermati}{pubblico != null ? ` / ${pubblico}` : ''} posti confermati{r.posti_in_attesa ? ` · ${r.posti_in_attesa} da pagare` : ''}</span>
+                  {liberi != null && <span className="piccolo"><b>{liberi} liberi</b>{conAl ? ` · sala ${r.capienza} − ${r.allievi} allievi = ${pubblico} per il pubblico` : ''}</span>}
+                </>
+              );
+            })()}
             <span className="piccolo">{r.allievi ? `${r.allievi} allievi in elenco · ` : ''}{r.pizze ? `${r.pizze} extra ordinati · ` : ''}incassato {euro(r.incassato_cent)}{r.da_incassare_cent ? ` · attesi ${euro(r.da_incassare_cent)}` : ''}{r.ingresso_cent ? ` · all'ingresso ${euro(r.ingresso_cent)}` : ''}{r.evento_cent ? ` · durante l'evento ${euro(r.evento_cent)} (non incassati dalla scuola)` : ''}</span>
             {r.entrati > 0 && <span className="piccolo">entrati {r.entrati}</span>}
             <span className="bt-tessera-apri piccolo">apri l&apos;evento ›</span>
